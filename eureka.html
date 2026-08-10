@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="/manifest.json">
+<link rel="icon" type="image/svg+xml" href="/images/eureka-mark.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192x192.png">
 <link rel="apple-touch-icon" href="/icons/icon-192x192.png">
 <title>Eureka! Chemistry</title>
@@ -29,7 +30,25 @@
   --pink: #FF6B9D;
   --danger: #FF2244;
   --danger-glow: rgba(255,34,68,0.6);
+  --ease: cubic-bezier(0.2,0.8,0.3,1);
+  --ease-pop: cubic-bezier(0.175,0.885,0.32,1.275);
+  --lock-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.6' y='10.2' width='14.8' height='10.8' rx='2.2'/%3E%3Cpath d='M8 10.2V7.6a4 4 0 0 1 8 0v2.6'/%3E%3C/svg%3E");
 }
+
+/* ── Icon system [ticket-1289] — every glyph is inline SVG, no emoji ── */
+.ico {
+  width: 1em; height: 1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+  vertical-align: -0.14em;
+  overflow: visible;
+}
+.ico.thin { stroke-width: 1.4; }
+.lbl-ico { width: 12px; height: 12px; opacity: 0.9; }
 
 body {
   font-family: 'Nunito', sans-serif;
@@ -57,14 +76,21 @@ body {
   flex-shrink: 0;
 }
 
-.logo {
-  font-family: 'Fredoka One', cursive;
-  font-size: 26px;
-  letter-spacing: 2px;
-  color: var(--gold);
-  text-shadow: 0 0 20px rgba(255,210,63,0.4);
+/* ── Logo lockup [ticket-1290] — flask mark + wordmark ── */
+.logo { display: flex; align-items: center; gap: 8px; }
+.logo-mark {
+  width: 34px; height: 34px; flex-shrink: 0;
+  filter: drop-shadow(0 2px 9px rgba(255,210,63,0.35));
 }
-.logo span { color: var(--spark); }
+.logo-word {
+  font-family: 'Fredoka One', cursive;
+  font-size: 25px;
+  letter-spacing: 1.5px;
+  line-height: 1;
+  color: var(--gold);
+  text-shadow: 0 0 18px rgba(255,210,63,0.35);
+}
+.logo-bang { color: var(--spark); font-size: 1.16em; }
 
 .header-mid {
   display: flex;
@@ -114,7 +140,7 @@ body {
   font-weight: 800;
   color: var(--gold);
   flex-shrink: 0;
-  transition: all 0.4s;
+  transition: max-height 0.4s var(--ease), padding 0.4s var(--ease), opacity 0.4s var(--ease);
   overflow: hidden;
   max-height: 40px;
 }
@@ -159,7 +185,7 @@ body {
   flex: 1; padding: 9px 4px; text-align: center;
   font-size: 10px; font-weight: 900; color: var(--muted);
   cursor: pointer; text-transform: uppercase;
-  border-bottom: 2px solid transparent; transition: all 0.2s;
+  border-bottom: 2px solid transparent; transition: color 0.2s var(--ease), border-color 0.2s var(--ease);
 }
 .p-tab.active { color: var(--gold); border-bottom-color: var(--gold); }
 .p-main { flex: 1; overflow: hidden; position: relative; }
@@ -207,7 +233,7 @@ body {
 .p-match-opt {
   background: var(--card); border: 1px solid var(--border); border-radius: 14px;
   padding: 14px; text-align: center; font-size: 15px; font-weight: 800;
-  cursor: pointer; transition: all 0.15s;
+  cursor: pointer; transition: transform 0.15s var(--ease), background 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease);
 }
 .p-match-opt:active { transform: scale(0.97); }
 .p-match-opt.correct { background: rgba(0,229,176,0.2); border-color: var(--teal); color: var(--teal); }
@@ -280,7 +306,9 @@ body {
 .locked-grid-item .disc-grid-bubble { background: rgba(255,255,255,0.04) !important; }
 .locked-grid-item .disc-grid-bubble * { opacity: 0; }
 .locked-grid-item .disc-grid-bubble::before {
-  content:'🔒'; font-size:12px; position:absolute; opacity:0.2;
+  content:''; width:12px; height:12px; position:absolute; opacity:0.28;
+  background:var(--text);
+  -webkit-mask:var(--lock-mask) center/contain no-repeat; mask:var(--lock-mask) center/contain no-repeat;
   top:50%; left:50%; transform:translate(-50%,-50%);
 }
 .locked-grid-item .disc-grid-name { opacity: 0.2; }
@@ -358,7 +386,7 @@ body {
   background: rgba(255,255,255,0.04);
   border: 1px solid var(--border);
   color: var(--muted);
-  transition: all 0.2s;
+  transition: transform 0.2s var(--ease), background 0.2s var(--ease), border-color 0.2s var(--ease), color 0.2s var(--ease);
   white-space: nowrap;
 }
 .encyclo-filter-tab:active { transform: scale(0.95); }
@@ -431,7 +459,9 @@ body {
   touch-action: none;
   z-index: 10;
 }
-.canvas-element.dragging { z-index: 30; filter: drop-shadow(0 8px 24px rgba(255,210,63,0.4)); }
+.canvas-element { animation: elDrop 0.28s var(--ease-pop) both; }
+.canvas-element.dragging { z-index: 30; filter: drop-shadow(0 8px 24px rgba(255,210,63,0.4)); animation: none; }
+@keyframes elDrop { from { transform: scale(0.6); opacity: 0 } to { transform: scale(1); opacity: 1 } }
 .canvas-element.merging { animation: mergePop 0.35s cubic-bezier(0.175,0.885,0.32,1.275); }
 @keyframes mergePop { 0%,100%{transform:scale(1)} 50%{transform:scale(1.4)} }
 
@@ -505,55 +535,48 @@ body {
 .tray-scroll {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 4px 0;
+  gap: 1px;
+  padding: 3px 0 6px;
 }
 
 .tray-section-label {
   flex-shrink: 0;
+  display: flex; align-items: center; gap: 5px;
   font-size: 9px;
   font-weight: 900;
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  padding: 3px 14px 1px;
+  padding: 4px 12px 2px;
   border-top: 1px solid var(--border);
 }
 .tray-section-label:first-child { border-top: none; }
 .tray-section-label.danger-label { color: var(--danger); }
+.tray-section-label .lbl-ico { width: 12px; height: 12px; opacity: 0.9; }
 
-.tray-row {
-  display: flex;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  overflow-y: hidden;
-  -webkit-overflow-scrolling: touch;
-  gap: 8px;
-  padding: 4px 14px 6px;
-  scrollbar-width: none;
-  align-items: center;
-  min-width: 0;
-  cursor: grab;
+/* Compact grid — every live element visible at once, nothing scrolls sideways */
+.tray-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+  gap: 6px;
+  padding: 3px 12px 2px;
+  justify-items: center;
 }
-.tray-row::-webkit-scrollbar { display: none; }
-.tray-row.dragging { cursor: grabbing; }
 
 .tray-item {
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  cursor: pointer;
-  touch-action: pan-x pan-y;
-  transition: transform 0.15s;
+  position: relative;
+  width: 42px; height: 42px;
+  cursor: grab;
+  touch-action: none;
+  transition: transform 0.16s cubic-bezier(0.2,0.8,0.3,1);
 }
-.tray-item:active { transform: scale(0.88); }
+.tray-item:hover { transform: translateY(-2px) scale(1.09); z-index: 5; }
+.tray-item:active { transform: scale(0.9); }
 
 .tray-bubble {
-  min-width: 54px; height: 54px;
-  padding: 0 6px;
-  border-radius: 27px;
+  width: 100%; height: 100%;
+  padding: 0 3px;
+  border-radius: 50%;
   display: flex; flex-direction: column;
   align-items: center; justify-content: center;
   position: relative; overflow: hidden;
@@ -561,8 +584,8 @@ body {
 .tray-bubble::after {
   content: '';
   position: absolute;
-  top: 7px; left: 10px;
-  width: 13px; height: 8px;
+  top: 5px; left: 8px;
+  width: 11px; height: 7px;
   background: rgba(255,255,255,0.28);
   border-radius: 50%;
   transform: rotate(-30deg);
@@ -570,41 +593,75 @@ body {
 }
 .tray-bubble.danger-tray { animation: dangerPulse 2s ease-in-out infinite; }
 
-.tray-symbol { font-size: 13px; font-weight: 900; line-height: 1; }
-.tray-sub { font-size: 7px; font-weight: 700; opacity: 0.85; }
-.tray-name { font-size: 9px; font-weight: 800; color: rgba(240,240,255,0.55); text-align: center; max-width: 58px; line-height: 1.2; }
-.tray-name.danger-tray-name { color: rgba(255,100,100,0.7); }
+.tray-symbol {
+  font-size: 13px; font-weight: 900; line-height: 1.05;
+  text-align: center; max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.tray-symbol.sm { font-size: 9px; }
+.tray-symbol.xs { font-size: 6.5px; letter-spacing: -0.2px; }
+.tray-sub { font-size: 7px; font-weight: 700; opacity: 0.85; line-height: 1; }
 
-.tray-item { position: relative; }
 .discovery-badge {
   position: absolute;
-  top: -4px; right: -2px;
-  min-width: 18px; height: 18px;
+  top: -3px; right: -3px;
+  min-width: 15px; height: 15px;
   background: var(--gold);
   color: #111;
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 900;
-  border-radius: 9px;
+  border-radius: 8px;
   display: flex; align-items: center; justify-content: center;
-  padding: 0 4px;
+  padding: 0 3px;
   z-index: 3;
   line-height: 1;
   box-shadow: 0 1px 4px rgba(0,0,0,0.4);
 }
-.tray-locked { opacity: 0.22; cursor: default; }
-.tray-locked .tray-bubble { filter: grayscale(0.8); }
 
-/* unlock hint on locked items */
-.lock-badge {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 18px;
-  background: rgba(8,8,15,0.5);
-  border-radius: 50%;
+.tray-empty {
+  padding: 16px 20px;
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--muted);
+  text-align: center;
 }
+
+/* Name shows on hover only. Lives on <body> so the tray's own overflow
+   can't clip it. */
+.tray-tip {
+  position: fixed;
+  z-index: 300;
+  background: rgba(12,12,22,0.97);
+  border: 1px solid var(--border);
+  color: #eef;
+  font-size: 10px; font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%,-100%) translateY(4px);
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+}
+.tray-tip.show { opacity: 1; transform: translate(-50%,-100%) translateY(0); }
+
+/* Ghost tile that rides the cursor while dragging out of the tray */
+.tray-ghost {
+  position: fixed;
+  left: 0; top: 0;
+  margin-left: -27px; margin-top: -27px;
+  width: 54px; height: 54px;
+  border-radius: 50%;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  z-index: 250;
+  pointer-events: none;
+  opacity: 0.8;
+  transform: scale(0.92);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+.tray-ghost.over-canvas { opacity: 1; transform: scale(1.1); }
 
 /* clear btn */
 .trash-btn {
@@ -619,7 +676,7 @@ body {
   color: var(--muted);
   cursor: pointer;
   z-index: 15;
-  transition: all 0.2s;
+  transition: transform 0.2s var(--ease), background 0.2s var(--ease), border-color 0.2s var(--ease), color 0.2s var(--ease);
 }
 .trash-btn:active { background: rgba(255,34,68,0.2); border-color: var(--danger); }
 .trash-btn.drag-hover {
@@ -685,6 +742,9 @@ body {
   margin-bottom: 6px;
   animation: emojiFloat 2s ease-in-out infinite;
 }
+/* Big glyphs need a proportionally lighter stroke or they read as blobs */
+.disc-emoji .ico { display: block; margin: 0 auto; stroke-width: 1.3; }
+.canvas-hint-icon .ico { stroke-width: 1.4; }
 @keyframes emojiFloat { 0%,100%{transform:translateY(0) scale(1)} 50%{transform:translateY(-8px) scale(1.05)} }
 
 .disc-formula {
@@ -813,8 +873,10 @@ body {
 }
 .encyclo-locked-item .encyclo-bubble * { opacity: 0; }
 .encyclo-locked-item .encyclo-bubble::before {
-  content: '🔒'; font-size: 14px;
-  position: absolute; opacity: 0.2;
+  content: ''; width: 14px; height: 14px;
+  background: var(--text);
+  -webkit-mask: var(--lock-mask) center/contain no-repeat; mask: var(--lock-mask) center/contain no-repeat;
+  position: absolute; opacity: 0.28;
   top:50%; left:50%; transform:translate(-50%,-50%);
 }
 .encyclo-locked-item .encyclo-name { opacity: 0.2; }
@@ -950,7 +1012,7 @@ body {
   display: flex; align-items: center; gap: 10px;
   font-size: 13px; font-weight: 800;
   opacity: 0; pointer-events: none;
-  transition: all 0.35s cubic-bezier(0.175,0.885,0.32,1.275);
+  transition: opacity 0.35s var(--ease-pop), transform 0.35s var(--ease-pop);
   z-index: 400; white-space: nowrap;
   box-shadow: 0 8px 32px rgba(0,0,0,0.4);
 }
@@ -1074,7 +1136,7 @@ body {
   font-size: 16px;
   cursor: pointer;
   z-index: 15;
-  transition: all 0.2s;
+  transition: transform 0.2s var(--ease), background 0.2s var(--ease), border-color 0.2s var(--ease);
   touch-action: none;
   user-select: none;
 }
@@ -1129,8 +1191,8 @@ body {
 @media (max-width: 600px) {
   /* Header */
   .header { height: 52px; padding: 0 10px; }
-  .logo { font-size: 22px; }
-  .logo span[style] { font-size: 28px !important; }
+  .logo-word { font-size: 21px; }
+  .logo-mark { width: 30px; height: 30px; }
   .stat-pill { font-size: 13px; padding: 7px 12px; min-height: 36px; }
   .cloud-pill { font-size: 13px; padding: 7px 12px; min-height: 36px; }
 
@@ -1188,11 +1250,15 @@ body {
   .el-name { font-size: 12px; max-width: 80px; }
 
   /* Tray */
-  .tray-bubble { min-width: 58px; height: 58px; padding: 0 7px; border-radius: 29px; }
+  .tray-grid { grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 8px; padding: 4px 14px 2px; }
+  .tray-item { width: 50px; height: 50px; }
   .tray-symbol { font-size: 15px; }
+  .tray-symbol.sm { font-size: 11px; }
+  .tray-symbol.xs { font-size: 8px; }
   .tray-sub { font-size: 9px; }
-  .tray-name { font-size: 11px; max-width: 64px; }
-  .tray-section-label { font-size: 11px; padding: 4px 14px 2px; }
+  .tray-section-label { font-size: 11px; padding: 5px 14px 2px; }
+  .tray-section-label .lbl-ico { width: 14px; height: 14px; }
+  .tray-tip { font-size: 12px; padding: 4px 10px; }
 
   /* Canvas hint */
   .canvas-hint-title { font-size: 20px; }
@@ -1238,10 +1304,12 @@ body {
 /* ── Very short phones (keyboard open or small devices) ── */
 @media (max-height: 700px) {
   .tray { max-height: 32vh; }
-  .tray-bubble { min-width: 46px; height: 46px; padding: 0 5px; border-radius: 23px; }
+  .tray-grid { grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 5px; }
+  .tray-item { width: 38px; height: 38px; }
   .tray-symbol { font-size: 11px; }
-  .tray-name { font-size: 8px; max-width: 50px; }
-  .tray-section-label { padding: 2px 14px 0; font-size: 8px; }
+  .tray-symbol.sm { font-size: 8px; }
+  .tray-symbol.xs { font-size: 6px; }
+  .tray-section-label { padding: 2px 12px 0; font-size: 8px; }
   .el-bubble { min-width: 56px; height: 56px; padding: 0 6px; border-radius: 28px; }
   .el-symbol { font-size: 13px; }
   .el-name { font-size: 9px; max-width: 62px; }
@@ -1249,20 +1317,59 @@ body {
   .gizmo-bubble { font-size: 8px; max-width: 140px; padding: 4px 7px; }
 }
 
+/* ── Icon sizing inside chrome that runs a small type scale ── */
+.stat-pill .ico, .cloud-pill .ico { width: 13px; height: 13px; }
+.report-card-title .ico, .save-title .ico, .disc-fact-label .ico { width: 1em; height: 1em; }
+
+/* ── Reduced motion [ticket-1291]: keep the feedback, drop the loops ── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 </style>
 </head>
 <body>
 <div class="app">
   <div class="header">
-    <div class="logo">EURE<span>K</span>A<span style="font-size:32px">!</span></div>
+    <div class="logo">
+      <svg class="logo-mark" viewBox="0 0 64 64" role="img" aria-label="Eureka">
+        <defs>
+          <linearGradient id="eurekaLiquid" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#00E5B0"/><stop offset="1" stop-color="#4D9FFF"/>
+          </linearGradient>
+          <linearGradient id="eurekaSpark" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#FFE27A"/><stop offset="1" stop-color="#FF6B35"/>
+          </linearGradient>
+          <clipPath id="eurekaFlask">
+            <path d="M26 9v15.6L11.5 49.9A4.6 4.6 0 0 0 15.5 56.8h33A4.6 4.6 0 0 0 52.5 49.9L38 24.6V9z"/>
+          </clipPath>
+        </defs>
+        <g clip-path="url(#eurekaFlask)">
+          <rect x="0" y="38" width="64" height="26" fill="url(#eurekaLiquid)"/>
+          <circle cx="25" cy="45.5" r="2.8" fill="#fff" opacity=".42"/>
+          <circle cx="34" cy="50.5" r="1.9" fill="#fff" opacity=".3"/>
+          <circle cx="29.5" cy="53.5" r="1.3" fill="#fff" opacity=".25"/>
+        </g>
+        <path d="M26 9v15.6L11.5 49.9A4.6 4.6 0 0 0 15.5 56.8h33A4.6 4.6 0 0 0 52.5 49.9L38 24.6V9"
+              fill="none" stroke="#FFD23F" stroke-width="4.2" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M23.2 9h17.6" fill="none" stroke="#FFD23F" stroke-width="4.6" stroke-linecap="round"/>
+        <path d="M47.5 3.2l2.15 6.65 6.65 2.15-6.65 2.15-2.15 6.65-2.15-6.65L38.7 12l6.65-2.15z" fill="url(#eurekaSpark)"/>
+        <circle cx="56.4" cy="21.6" r="2.1" fill="#FF6B35"/>
+      </svg>
+      <span class="logo-word">EUREKA<span class="logo-bang">!</span></span>
+    </div>
     <div class="header-mid">
       <div class="header-tagline">Artificer Studios · Science Games</div>
     </div>
     <div class="stats-row">
-      <div class="stat-pill gold" id="discPill" onclick="switchMode('encyclo')">🔬 <span id="discCount">0</span></div>
-      <div class="stat-pill danger" id="dangerPill" onclick="switchMode('encyclo')">☠️ <span id="dangerCount">0</span></div>
-      <div class="cloud-pill" onclick="showSaveModal()">☁️ Sync</div>
-      <div class="cloud-pill" id="musicToggle" onclick="toggleMusic()" style="cursor:pointer">🔇</div>
+      <div class="stat-pill gold" id="discPill" onclick="switchMode('encyclo')"><i data-ico="microscope"></i> <span id="discCount">0</span></div>
+      <div class="stat-pill danger" id="dangerPill" onclick="switchMode('encyclo')"><i data-ico="skull"></i> <span id="dangerCount">0</span></div>
+      <div class="cloud-pill" onclick="showSaveModal()"><i data-ico="cloud"></i> Sync</div>
+      <div class="cloud-pill" id="musicToggle" onclick="toggleMusic()" style="cursor:pointer"><i data-ico="soundoff"></i></div>
     </div>
   </div>
 
@@ -1271,12 +1378,12 @@ body {
   <div class="mode-container active" id="mode-lab">
   <div class="lab-canvas" id="labCanvas">
     <div class="canvas-hint" id="canvasHint">
-      <span class="canvas-hint-icon">⚗️</span>
+      <span class="canvas-hint-icon"><i data-ico="retort"></i></span>
       <div class="canvas-hint-title">Welcome to the Lab</div>
       <div class="canvas-hint-text">Tap an element below to place it<br>Drag two elements together to combine<br>Some combinations might surprise you...</div>
     </div>
-    <div class="trash-btn" id="trashBtn" onclick="clearCanvas()">🗑</div>
-    <div class="report-btn" id="reportBtn" title="Hold to report a bug or idea">🐛</div>
+    <div class="trash-btn" id="trashBtn" onclick="clearCanvas()"><i data-ico="trash"></i></div>
+    <div class="report-btn" id="reportBtn" title="Hold to report a bug or idea"><i data-ico="bug"></i></div>
 
     <!-- PROF GIZMO -->
     <div class="gizmo-wrap" id="gizmoWrap">
@@ -1296,10 +1403,10 @@ body {
   <!-- ═══ PERIODIC MODE ═══ -->
   <div class="mode-container" id="mode-periodic">
     <div class="p-tab-bar">
-      <div class="p-tab active" id="p-tab-learn" onclick="pSwitchTab('learn')">📚 Learn</div>
-      <div class="p-tab" id="p-tab-match" onclick="pSwitchTab('match')">🎯 Match</div>
-      <div class="p-tab" id="p-tab-hunt" onclick="pSwitchTab('hunt')">🔍 Hunt</div>
-      <div class="p-tab" id="p-tab-table" onclick="pSwitchTab('table')">⚛️ Table</div>
+      <div class="p-tab active" id="p-tab-learn" onclick="pSwitchTab('learn')"><i data-ico="book"></i> Learn</div>
+      <div class="p-tab" id="p-tab-match" onclick="pSwitchTab('match')"><i data-ico="target"></i> Match</div>
+      <div class="p-tab" id="p-tab-hunt" onclick="pSwitchTab('hunt')"><i data-ico="search"></i> Hunt</div>
+      <div class="p-tab" id="p-tab-table" onclick="pSwitchTab('table')"><i data-ico="atom"></i> Table</div>
     </div>
     <div class="p-main">
       <div class="p-screen active" id="p-screen-learn"></div>
@@ -1313,7 +1420,7 @@ body {
   <div class="mode-container" id="mode-encyclo">
     <div style="padding:10px 14px 4px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0">
       <div>
-        <div style="font-family:'Fredoka One',cursive;font-size:18px;color:var(--gold)">🔬 Encyclopedia</div>
+        <div style="font-family:'Fredoka One',cursive;font-size:18px;color:var(--gold)"><i data-ico="microscope"></i> Encyclopedia</div>
         <div style="font-size:10px;color:var(--muted);font-weight:700" id="ptDiscCount">0 / 75 discovered</div>
       </div>
       <div style="font-size:9px;color:var(--muted);font-weight:800">Tap to learn more</div>
@@ -1321,7 +1428,7 @@ body {
     <div class="p-cat-legend" id="ptLegend" style="padding:0 14px 6px"></div>
     <div class="encyclo-filter-bar">
       <div class="encyclo-search-wrap">
-        <span class="encyclo-search-icon">🔍</span>
+        <span class="encyclo-search-icon"><i data-ico="search"></i></span>
         <input type="text" class="encyclo-search" id="encycloSearch" placeholder="Search discoveries..." autocomplete="off" autocorrect="off" spellcheck="false">
         <button class="encyclo-search-clear" id="encycloSearchClear" onclick="clearEncycloSearch()">✕</button>
       </div>
@@ -1342,7 +1449,7 @@ body {
   <!-- ═══ SETTINGS MODE ═══ -->
   <div class="mode-container" id="mode-settings">
     <div style="padding:20px 16px;overflow-y:auto;flex:1">
-      <div style="font-family:'Fredoka One',cursive;font-size:22px;color:var(--gold);margin-bottom:4px">⚙️ Settings</div>
+      <div style="font-family:'Fredoka One',cursive;font-size:22px;color:var(--gold);margin-bottom:4px"><i data-ico="gear"></i> Settings</div>
       <div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:20px">Eureka! · Artificer Studios</div>
 
       <!-- Music -->
@@ -1351,13 +1458,13 @@ body {
           <div style="font-size:14px;font-weight:800">Background Music</div>
           <div style="font-size:11px;color:var(--muted);font-weight:700">Lab ambience loop</div>
         </div>
-        <div style="cursor:pointer;font-size:24px" id="settingsMusicBtn" onclick="toggleMusic()">🔇</div>
+        <div style="cursor:pointer;font-size:24px" id="settingsMusicBtn" onclick="toggleMusic()"><i data-ico="soundoff"></i></div>
       </div>
 
       <!-- Cloud Save -->
       <div style="background:var(--card);border-radius:16px;padding:14px 16px;border:1px solid var(--border);margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;cursor:pointer" onclick="showSaveModal()">
         <div>
-          <div style="font-size:14px;font-weight:800">☁️ Cloud Sync</div>
+          <div style="font-size:14px;font-weight:800"><i data-ico="cloud"></i> Cloud Sync</div>
           <div style="font-size:11px;color:var(--muted);font-weight:700">Save or load progress across devices</div>
         </div>
         <div style="font-size:16px;color:var(--muted)">→</div>
@@ -1365,7 +1472,7 @@ body {
 
       <!-- Stats -->
       <div style="background:var(--card);border-radius:16px;padding:14px 16px;border:1px solid var(--border);margin-bottom:10px">
-        <div style="font-size:14px;font-weight:800;margin-bottom:10px">📊 Stats</div>
+        <div style="font-size:14px;font-weight:800;margin-bottom:10px"><i data-ico="chart"></i> Stats</div>
         <div style="display:flex;flex-wrap:wrap;gap:10px">
           <div style="flex:1;min-width:120px;background:var(--card2);border-radius:10px;padding:10px;text-align:center">
             <div style="font-family:'Fredoka One',cursive;font-size:24px;color:var(--gold)" id="settingsDiscTotal">0</div>
@@ -1384,7 +1491,7 @@ body {
 
       <!-- Reset -->
       <div style="background:var(--card);border-radius:16px;padding:14px 16px;border:1px solid rgba(255,34,68,0.2);margin-bottom:10px">
-        <div style="font-size:14px;font-weight:800;color:var(--danger);margin-bottom:6px">☠️ Danger Zone</div>
+        <div style="font-size:14px;font-weight:800;color:var(--danger);margin-bottom:6px"><i data-ico="skull"></i> Danger Zone</div>
         <div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:10px">This cannot be undone.</div>
         <button onclick="confirmReset()" style="background:rgba(255,34,68,0.15);border:1px solid rgba(255,34,68,0.3);border-radius:10px;padding:10px 16px;font-family:'Nunito',sans-serif;font-size:13px;font-weight:900;color:var(--danger);cursor:pointer;width:100%">Reset All Progress</button>
       </div>
@@ -1403,19 +1510,19 @@ body {
   <!-- BOTTOM NAV -->
   <div class="bottom-nav">
     <div class="bottom-nav-item active" id="nav-lab" onclick="switchMode('lab')">
-      <span class="bottom-nav-icon">⚗️</span>
+      <span class="bottom-nav-icon"><i data-ico="retort"></i></span>
       <span class="bottom-nav-label">Lab</span>
     </div>
     <div class="bottom-nav-item" id="nav-periodic" onclick="switchMode('periodic')">
-      <span class="bottom-nav-icon">⚛️</span>
+      <span class="bottom-nav-icon"><i data-ico="atom"></i></span>
       <span class="bottom-nav-label">Periodic</span>
     </div>
     <div class="bottom-nav-item" id="nav-encyclo" onclick="switchMode('encyclo')">
-      <span class="bottom-nav-icon">🔬</span>
+      <span class="bottom-nav-icon"><i data-ico="microscope"></i></span>
       <span class="bottom-nav-label">Encyclopedia</span>
     </div>
     <div class="bottom-nav-item" id="nav-settings" onclick="switchMode('settings')">
-      <span class="bottom-nav-icon">⚙️</span>
+      <span class="bottom-nav-icon"><i data-ico="gear"></i></span>
       <span class="bottom-nav-label">Settings</span>
     </div>
   </div>
@@ -1424,16 +1531,16 @@ body {
 <!-- DISCOVERY -->
 <div class="discovery-overlay" id="discoveryOverlay">
   <div class="discovery-card" id="discoveryCard">
-    <div class="disc-category" id="discCategory">✨ New Discovery!</div>
-    <span class="disc-emoji" id="discEmoji">💧</span>
+    <div class="disc-category" id="discCategory"><i data-ico="sparkle"></i> New Discovery!</div>
+    <span class="disc-emoji" id="discEmoji"><i data-ico="droplet"></i></span>
     <div class="disc-formula" id="discFormula">H₂O</div>
     <div class="disc-name" id="discName">Water</div>
     <div class="disc-reaction" id="discReaction">H + H + O → H₂O</div>
     <div class="disc-fact-box" id="discFactBox">
-      <div class="disc-fact-label" id="discFactLabel">🧠 Science Fact</div>
+      <div class="disc-fact-label" id="discFactLabel"><i data-ico="brain"></i> Science Fact</div>
       <div class="disc-fact-text" id="discFact">Amazing!</div>
     </div>
-    <button class="disc-btn" id="discBtn" onclick="closeDiscovery()">Add to Lab ⚗️</button>
+    <button class="disc-btn" id="discBtn" onclick="closeDiscovery()">Add to Lab</button>
   </div>
 </div>
 
@@ -1441,7 +1548,7 @@ body {
 <!-- REPORT FALLBACK MODAL -->
 <div class="report-overlay" id="reportOverlay" onclick="if(event.target===this)hideReport()">
   <div class="report-card">
-    <div class="report-card-title">🐛 Report</div>
+    <div class="report-card-title"><i data-ico="bug"></i> Report</div>
     <div class="report-card-sub">Bug or feature idea? Type it here.</div>
     <textarea class="report-textarea" id="reportText" placeholder="e.g. Na and Cl aren't combining..."></textarea>
     <div class="save-btn-row">
@@ -1455,7 +1562,7 @@ body {
 <!-- CLOUD SAVE -->
 <div class="save-overlay" id="saveOverlay" onclick="if(event.target===this)hideSaveModal()">
   <div class="save-card">
-    <div class="save-title">☁️ Cloud Sync</div>
+    <div class="save-title"><i data-ico="cloud"></i> Cloud Sync</div>
     <div class="save-sub">Save your progress or load it on another device</div>
     <div class="save-code-display" id="saveCodeDisplay">—</div>
     <div class="save-code-hint" id="saveCodeHint">Your save code appears here</div>
@@ -1481,6 +1588,7 @@ body {
   </div>
 </div>
 
+<script src="/icons.js"></script>
 <script src="/data.js"></script>
 <script>
 // ═══════════════════════════════════════════════════════
@@ -1672,14 +1780,14 @@ function toggleMusic() {
   if (musicPlaying) {
     bgMusic.pause();
     musicPlaying = false;
-    btn.textContent = '🔇';
-    if (settingsBtn) settingsBtn.textContent = '🔇';
+    btn.innerHTML = icon('soundoff');
+    if (settingsBtn) settingsBtn.innerHTML = icon('soundoff');
     localStorage.setItem('eureka_music', 'off');
   } else {
     bgMusic.play().catch(() => {});
     musicPlaying = true;
-    btn.textContent = '🎵';
-    if (settingsBtn) settingsBtn.textContent = '🎵';
+    btn.innerHTML = icon('soundon');
+    if (settingsBtn) settingsBtn.innerHTML = icon('soundon');
     localStorage.setItem('eureka_music', 'on');
   }
 }
@@ -1689,7 +1797,7 @@ if (localStorage.getItem('eureka_music') !== 'off') {
   document.addEventListener('click', function startMusic() {
     bgMusic.play().then(() => {
       musicPlaying = true;
-      document.getElementById('musicToggle').textContent = '🎵';
+      document.getElementById('musicToggle').innerHTML = icon('soundon');
     }).catch(() => {});
     document.removeEventListener('click', startMusic);
   }, { once: true });
@@ -1742,152 +1850,203 @@ function saveState() {
 // TRAY
 // ═══════════════════════════════════════════════════════
 
-function countRemainingDiscoveries(elId) {
-  let count = 0;
+// One pass over the reaction table: for every discovered element, how many
+// undiscovered results it can still reach right now. A count of 0 means the
+// element is a dead end until something new unlocks — those stay out of the
+// tray and come back on their own once a fresh unlock makes them combinable.
+function computeLiveCounts() {
+  const counts = Object.create(null);
   for (const [pair, result] of REACTIONS_RAW) {
     if (discovered.has(result)) continue;
-    if (!pair.includes(elId)) continue;
-    if (pair.every(id => discovered.has(id))) count++;
+    if (!pair.every(id => discovered.has(id))) continue;
+    for (const id of new Set(pair)) counts[id] = (counts[id] || 0) + 1;
   }
-  return count;
+  return counts;
+}
+
+function symbolSizeClass(symbol) {
+  return symbol.length > 6 ? ' xs' : symbol.length > 3 ? ' sm' : '';
 }
 
 function renderTray() {
   const scroll = document.getElementById('trayScroll');
-  // Save scroll positions of each tray-row before rebuilding
-  const savedScrolls = {};
-  scroll.querySelectorAll('.tray-row').forEach((row, i) => {
-    savedScrolls[i] = row.scrollLeft;
-  });
   scroll.innerHTML = '';
 
+  const counts = computeLiveCounts();
+
   const sections = [
-    { key:'atom',     label:'⚛️ Elements' },
-    { key:'molecule', label:'🧪 Molecules & Compounds' },
-    { key:'compound', label:'🌍 Complex Discoveries' },
-    { key:'danger',   label:'☠️ Danger', danger:true },
+    { key:'atom',     label:'Elements',               icon:'atom' },
+    { key:'molecule', label:'Molecules & Compounds',  icon:'flask' },
+    { key:'compound', label:'Complex Discoveries',    icon:'globe' },
+    { key:'danger',   label:'Danger', danger:true,    icon:'skull' },
   ];
 
+  let shown = 0;
+
   sections.forEach(sec => {
+    // Only discovered items that can still reach something new — everything
+    // else is clutter and reappears the moment it becomes combinable again.
     const items = Object.values(E).filter(el => {
-      if (sec.key === 'danger') return el.danger || el.tier === 'danger';
-      if (el.danger || el.tier === 'danger') return false;
-      return el.tier === sec.key;
+      if (!discovered.has(el.id) || !counts[el.id]) return false;
+      const isDanger = el.danger || el.tier === 'danger';
+      return sec.key === 'danger' ? isDanger : (!isDanger && el.tier === sec.key);
     });
-    // Sort: discovered first, then locked — within each group: elements by atomic number, others alphabetically
+    if (!items.length) return;
+
     items.sort((a, b) => {
-      const aDisc = discovered.has(a.id) ? 0 : 1;
-      const bDisc = discovered.has(b.id) ? 0 : 1;
-      if (aDisc !== bDisc) return aDisc - bDisc;
       if (sec.key === 'atom' && typeof PERIODIC_ELEMENTS !== 'undefined') {
         return (PERIODIC_ELEMENTS[a.id]?.num || 999) - (PERIODIC_ELEMENTS[b.id]?.num || 999);
       }
       return a.name.localeCompare(b.name);
     });
-    const hasAny = items.some(el => discovered.has(el.id));
-    if (!hasAny && sec.key !== 'atom') return;
 
     const label = document.createElement('div');
     label.className = 'tray-section-label' + (sec.danger ? ' danger-label' : '');
-    label.textContent = sec.label;
+    label.innerHTML = icon(sec.icon, 'lbl-ico') + sec.label;
     scroll.appendChild(label);
 
-    const row = document.createElement('div');
-    row.className = 'tray-row';
+    const grid = document.createElement('div');
+    grid.className = 'tray-grid';
 
     items.forEach(el => {
-      const isDisc = discovered.has(el.id);
       const isDanger = el.danger || el.tier === 'danger';
       const item = document.createElement('div');
-      item.className = 'tray-item' + (isDisc ? '' : ' tray-locked');
-
-      const bubbleBg = `radial-gradient(circle at 35% 35%, ${lighten(el.color)}, ${el.color})`;
-      const remaining = isDisc ? countRemainingDiscoveries(el.id) : 0;
+      item.className = 'tray-item';
+      item.dataset.name = el.name;
+      item.setAttribute('aria-label', el.name);
       item.innerHTML = `
-        ${isDisc && remaining > 0 ? `<span class="discovery-badge">${remaining}</span>` : ''}
-        <div class="tray-bubble ${isDanger && isDisc ? 'danger-tray' : ''}"
-             style="background:${isDisc ? bubbleBg : 'rgba(255,255,255,0.04)'};
-                    box-shadow:0 3px 14px ${isDisc ? el.shadow : 'transparent'};
+        <span class="discovery-badge">${counts[el.id]}</span>
+        <div class="tray-bubble ${isDanger ? 'danger-tray' : ''}"
+             style="background:radial-gradient(circle at 35% 35%, ${lighten(el.color)}, ${el.color});
+                    box-shadow:0 3px 14px ${el.shadow};
                     color:${el.tc}">
-          ${!isDisc ? '<div class="lock-badge">🔒</div>' : ''}
-          <span class="tray-symbol" style="${isDisc && el.symbol.length > 6 ? 'font-size:7px' : isDisc && el.symbol.length > 3 ? 'font-size:10px' : ''}">${isDisc ? el.symbol : ''}</span>
-          <span class="tray-sub">${isDisc ? (el.sub||'') : ''}</span>
+          <span class="tray-symbol${symbolSizeClass(el.symbol)}">${el.symbol}</span>
+          <span class="tray-sub">${el.sub||''}</span>
         </div>
-        <span class="tray-name ${isDanger && isDisc ? 'danger-tray-name' : ''}">${isDisc ? el.name : '???'}</span>
       `;
+      attachTrayDrag(item, el.id);
+      grid.appendChild(item);
+      shown++;
+    });
 
-      if (isDisc) {
-        // Tap vs drag detection — works for both touch and mouse
-        let tStartX, tStartY, tStartTime, tMoved;
-        const onStart = (e) => {
-          const p = e.touches ? e.touches[0] : e;
-          tStartX = p.clientX; tStartY = p.clientY;
-          tStartTime = Date.now(); tMoved = false;
-        };
-        const onMove = () => { tMoved = true; };
-        const onEnd = (e) => {
-          const p = e.changedTouches ? e.changedTouches[0] : e;
-          const dx = Math.abs(p.clientX - tStartX);
-          const dy = Math.abs(p.clientY - tStartY);
-          const dt = Date.now() - tStartTime;
-          // Quick tap with minimal movement = spawn element
-          if (dx < 12 && dy < 12 && dt < 300) {
-            if (e.cancelable) e.preventDefault();
-            spawnFromTray(el.id, e);
-          }
-        };
-        item.addEventListener('touchstart', onStart, {passive:true});
-        item.addEventListener('touchmove', onMove, {passive:true});
-        item.addEventListener('touchend', onEnd);
-        item.addEventListener('mousedown', onStart);
-        item.addEventListener('mousemove', onMove);
-        item.addEventListener('mouseup', onEnd);
-      }
-      row.appendChild(item);
-    });
-    // Mouse drag-to-scroll on desktop — works everywhere including on items
-    let isRowDrag = false, rowStartX = 0, rowScrollLeft = 0, rowDragged = false;
-    row.addEventListener('mousedown', e => {
-      isRowDrag = true; rowDragged = false;
-      rowStartX = e.pageX;
-      rowScrollLeft = row.scrollLeft;
-    });
-    row.addEventListener('mousemove', e => {
-      if (!isRowDrag) return;
-      const dx = Math.abs(e.pageX - rowStartX);
-      if (dx > 5) { rowDragged = true; row.classList.add('dragging'); }
-      if (rowDragged) {
-        e.preventDefault();
-        row.scrollLeft = rowScrollLeft - (e.pageX - rowStartX);
-      }
-    });
-    row.addEventListener('mouseup', () => { isRowDrag = false; row.classList.remove('dragging'); });
-    row.addEventListener('mouseleave', () => { isRowDrag = false; row.classList.remove('dragging'); });
+    scroll.appendChild(grid);
+  });
 
-    scroll.appendChild(row);
-  });
-  // Restore scroll positions
-  scroll.querySelectorAll('.tray-row').forEach((row, i) => {
-    if (savedScrolls[i]) row.scrollLeft = savedScrolls[i];
-  });
+  if (!shown) {
+    const empty = document.createElement('div');
+    empty.className = 'tray-empty';
+    empty.textContent = 'Nothing left to combine right now. Open the Encyclopedia to review what you have found.';
+    scroll.appendChild(empty);
+  }
 }
 
 // ═══════════════════════════════════════════════════════
-// SPAWN
+// SPAWN — drag a tile out of the tray and drop it where you want it
 // ═══════════════════════════════════════════════════════
-function spawnFromTray(elId, event) {
-  const canvas = document.getElementById('labCanvas');
-  const rect = canvas.getBoundingClientRect();
-  const cx = rect.width/2 - 33 + (Math.random()-0.5)*120;
-  const cy = rect.height/2 - 33 + (Math.random()-0.5)*80;
-  const obj = spawnElement(elId, cx, cy);
+let trayDrag = null;
+
+let trayTip = null;
+
+function showTrayTip(item) {
+  if (!trayTip) {
+    trayTip = document.createElement('div');
+    trayTip.className = 'tray-tip';
+    document.body.appendChild(trayTip);
+  }
+  trayTip.textContent = item.dataset.name;
+  const r = item.getBoundingClientRect();
+  trayTip.style.left = (r.left + r.width / 2) + 'px';
+  trayTip.style.top  = (r.top - 6) + 'px';
+  trayTip.classList.add('show');
+}
+
+function hideTrayTip() { if (trayTip) trayTip.classList.remove('show'); }
+
+function attachTrayDrag(item, elId) {
+  const onDown = (e) => {
+    const p = e.touches ? e.touches[0] : e;
+    trayDrag = { elId, startX: p.clientX, startY: p.clientY, moved: false, ghost: null };
+    hideTrayTip();
+    if (!e.touches) e.preventDefault();
+  };
+  item.addEventListener('mousedown', onDown);
+  item.addEventListener('touchstart', onDown, {passive:true});
+  item.addEventListener('mouseenter', () => { if (!trayDrag) showTrayTip(item); });
+  item.addEventListener('mouseleave', hideTrayTip);
+}
+
+function makeTrayGhost(elId) {
+  const el = E[elId];
+  const g = document.createElement('div');
+  g.className = 'tray-ghost';
+  g.style.background = `radial-gradient(circle at 35% 35%, ${lighten(el.color)}, ${el.color})`;
+  g.style.boxShadow = `0 10px 30px ${el.shadow}`;
+  g.style.color = el.tc;
+  g.innerHTML = `<span class="tray-symbol${symbolSizeClass(el.symbol)}">${el.symbol}</span>
+                 <span class="tray-sub">${el.sub||''}</span>`;
+  return g;
+}
+
+function overCanvas(cx, cy) {
+  const r = document.getElementById('labCanvas').getBoundingClientRect();
+  return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom;
+}
+
+// Returns true once an actual drag is underway, so the caller can swallow the
+// scroll gesture.
+function trayDragMove(cx, cy) {
+  if (!trayDrag) return false;
+  if (!trayDrag.moved) {
+    if (Math.abs(cx - trayDrag.startX) < 6 && Math.abs(cy - trayDrag.startY) < 6) return false;
+    trayDrag.moved = true;
+    trayDrag.ghost = makeTrayGhost(trayDrag.elId);
+    document.body.appendChild(trayDrag.ghost);
+  }
+  trayDrag.ghost.style.left = cx + 'px';
+  trayDrag.ghost.style.top  = cy + 'px';
+  trayDrag.ghost.classList.toggle('over-canvas', overCanvas(cx, cy));
+  return true;
+}
+
+function trayDragEnd(cx, cy) {
+  if (!trayDrag) return;
+  const d = trayDrag;
+  trayDrag = null;
+  if (d.ghost) d.ghost.remove();
+
+  const r = document.getElementById('labCanvas').getBoundingClientRect();
+  let x, y;
+  if (d.moved) {
+    if (!overCanvas(cx, cy)) return;   // dropped off the board — cancel
+    x = cx - r.left - 33;
+    y = cy - r.top - 33;
+  } else {
+    x = r.width / 2 - 33;              // plain tap lands dead centre
+    y = r.height / 2 - 33;
+  }
+  x = Math.max(4, Math.min(x, r.width - 70));
+  y = Math.max(4, Math.min(y, r.height - 70));
+
+  const obj = spawnElement(d.elId, x, y);
   SFX.pop();
-  // Check for immediate collision with existing elements
   if (obj) {
     const hit = findClosest(obj);
     if (hit) attemptReaction(obj, hit);
   }
 }
+
+document.addEventListener('mousemove', e => { if (trayDrag) trayDragMove(e.clientX, e.clientY); });
+document.addEventListener('touchmove', e => {
+  if (!trayDrag) return;
+  const t = e.touches[0];
+  if (trayDragMove(t.clientX, t.clientY) && e.cancelable) e.preventDefault();
+}, {passive:false});
+document.addEventListener('mouseup', e => { if (trayDrag) trayDragEnd(e.clientX, e.clientY); });
+document.addEventListener('touchend', e => {
+  if (!trayDrag) return;
+  const t = e.changedTouches[0];
+  trayDragEnd(t.clientX, t.clientY);
+});
 
 function spawnElement(elId, x, y) {
   const el = E[elId];
@@ -1905,7 +2064,7 @@ function spawnElement(elId, x, y) {
          style="background:${bubbleBg};
                 box-shadow:0 4px 20px ${el.shadow}, inset 0 1px 0 rgba(255,255,255,0.2);
                 color:${el.tc}">
-      ${isDanger ? '<span class="danger-skull">☠️</span>' : ''}
+      ${isDanger ? `<span class="danger-skull">${icon('skull')}</span>` : ''}
       <span class="el-symbol${el.symbol.length > 6 ? ' xs' : el.symbol.length > 3 ? ' sm' : ''}">${el.symbol}</span>
       <span class="el-sub">${el.sub||''}</span>
     </div>
@@ -2129,7 +2288,7 @@ function showUnlockToast(atomId) {
   bubble.style.boxShadow = `0 0 16px ${el.shadow}`;
   bubble.innerHTML = `<span style="font-size:13px;font-weight:900">${el.symbol}</span>`;
   text.textContent = `${el.name} Unlocked!`;
-  sub.textContent = 'New element in your tray ⚗️';
+  sub.textContent = 'New element in your tray';
   SFX.unlock();
 
   toast.classList.add('show');
@@ -2152,7 +2311,9 @@ function showDiscovery(resultId, aId, bId, isDanger) {
   const factLabel = document.getElementById('discFactLabel');
   const btn = document.getElementById('discBtn');
 
-  document.getElementById('discEmoji').textContent = el.emoji;
+  const discEmoji = document.getElementById('discEmoji');
+  discEmoji.innerHTML = iconEl(el);
+  discEmoji.style.color = el.color;
   document.getElementById('discName').textContent = el.name;
   formula.textContent = el.symbol;
   document.getElementById('discReaction').textContent = `${a?.symbol||aId} + ${b?.symbol||bId} → ${el.symbol}`;
@@ -2162,24 +2323,24 @@ function showDiscovery(resultId, aId, bId, isDanger) {
     overlay.className = 'discovery-overlay danger-overlay';
     card.className = 'discovery-card danger-card';
     cat.className = 'disc-category danger';
-    cat.innerHTML = '☠️ DANGER ZONE';
+    cat.innerHTML = icon('skull') + ' DANGER ZONE';
     formula.className = 'disc-formula danger';
     factBox.className = 'disc-fact-box danger';
     factLabel.className = 'disc-fact-label danger';
-    document.getElementById('discFactLabel').textContent = '☢️ Hazard Report';
+    factLabel.innerHTML = icon('radiation') + ' Hazard Report';
     btn.className = 'disc-btn danger';
-    btn.textContent = 'Noted. Don\'t try this at home. ☠️';
+    btn.textContent = 'Noted. Don\'t try this at home.';
   } else {
     overlay.className = 'discovery-overlay';
     card.className = 'discovery-card';
     cat.className = 'disc-category normal';
-    cat.innerHTML = '✨ New Discovery!';
+    cat.innerHTML = icon('sparkle') + ' New Discovery!';
     formula.className = 'disc-formula normal';
     factBox.className = 'disc-fact-box normal';
     factLabel.className = 'disc-fact-label normal';
-    document.getElementById('discFactLabel').textContent = '🧠 Science Fact';
+    factLabel.innerHTML = icon('brain') + ' Science Fact';
     btn.className = 'disc-btn normal';
-    btn.textContent = 'Back to the Lab ⚗️';
+    btn.textContent = 'Back to the Lab';
   }
 
   overlay.classList.add('show');
@@ -2218,12 +2379,12 @@ function spawnConfetti() {
 }
 
 function spawnDangerConfetti() {
-  const symbols = ['☠️','💀','⚠️','☢️','🔥','💥'];
+  const symbols = ['skull','biohazard','warning','radiation','fire','boom'];
   for (let i = 0; i < 30; i++) {
     const c = document.createElement('div');
     c.className = 'confetti-piece';
-    c.style.cssText = `left:${5+Math.random()*90}vw;top:-10px;font-size:${14+Math.random()*10}px;--dur:${1.4+Math.random()*1.8}s;--delay:${Math.random()*0.6}s;background:transparent`;
-    c.textContent = symbols[Math.floor(Math.random()*symbols.length)];
+    c.style.cssText = `left:${5+Math.random()*90}vw;top:-10px;font-size:${14+Math.random()*10}px;--dur:${1.4+Math.random()*1.8}s;--delay:${Math.random()*0.6}s;background:transparent;color:var(--danger)`;
+    c.innerHTML = icon(symbols[Math.floor(Math.random()*symbols.length)]);
     document.body.appendChild(c);
     setTimeout(()=>c.remove(), 3500);
   }
@@ -2309,7 +2470,7 @@ function startGizmoIdle() {
       const hint = findHint();
       if (hint) {
         const a = E[hint.pair[0]], b = E[hint.pair[1]];
-        gizmoSpeak(`Psst... try combining ${a?.name||hint.pair[0]} with ${b?.name||hint.pair[1]}... 🤫`, 'idle', false);
+        gizmoSpeak(`Psst... try combining ${a?.name||hint.pair[0]} with ${b?.name||hint.pair[1]}...`, 'idle', false);
         lastDiscoveryTime = Date.now(); // reset so we don't spam hints
         return;
       }
@@ -2508,7 +2669,7 @@ function initReportBtn() {
 
 function beginVoiceCapture(btn) {
   btn.classList.add('recording');
-  btn.textContent = '🎤';
+  btn.innerHTML = icon('mic');
   reportRecognition = new SpeechRecog();
   reportRecognition.continuous = false;
   reportRecognition.interimResults = false;
@@ -2521,13 +2682,13 @@ function beginVoiceCapture(btn) {
   };
   reportRecognition.onerror = (e) => {
     btn.classList.remove('recording');
-    btn.textContent = '🐛';
+    btn.innerHTML = icon('bug');
     if (e.error === 'not-allowed') showReport(); // fallback to text
   };
   reportRecognition.onend = () => {
     if (btn.classList.contains('recording')) {
       btn.classList.remove('recording');
-      btn.textContent = '🐛';
+      btn.innerHTML = icon('bug');
     }
   };
   reportRecognition.start();
@@ -2567,16 +2728,16 @@ async function submitTextReport() {
 
 async function submitReport(transcript, btn) {
   btn.classList.add('sending');
-  btn.textContent = '⏳';
+  btn.innerHTML = icon('hourglass');
   try {
     await sendReport(transcript);
     btn.classList.remove('sending');
     btn.classList.add('done');
-    btn.textContent = '✅';
-    setTimeout(() => { btn.classList.remove('done'); btn.textContent = '🐛'; }, 2500);
+    btn.innerHTML = icon('check');
+    setTimeout(() => { btn.classList.remove('done'); btn.innerHTML = icon('bug'); }, 2500);
   } catch(err) {
     btn.classList.remove('sending');
-    btn.textContent = '🐛';
+    btn.innerHTML = icon('bug');
   }
 }
 
@@ -2622,7 +2783,7 @@ function renderSettings() {
   const atomCount = [...discovered].filter(id => E[id] && E[id].tier === 'atom').length;
   document.getElementById('settingsAtomCount').textContent = atomCount;
   document.getElementById('settingsPeriodicScore').textContent = periodicScore;
-  document.getElementById('settingsMusicBtn').textContent = musicPlaying ? '🎵' : '🔇';
+  document.getElementById('settingsMusicBtn').innerHTML = icon(musicPlaying ? 'soundon' : 'soundoff');
 }
 
 function confirmReset() {
@@ -2728,7 +2889,7 @@ function renderEncycloGrid() {
   // When searching, also show matching atoms as a flat grid section
   if (showAtoms && query) {
     allSections.push({
-      label: '⚛️ Elements',
+      label: 'Elements', ico: 'atom',
       ids: Object.values(E).filter(e => e.tier === 'atom').map(e => e.id),
       danger: false
     });
@@ -2736,19 +2897,19 @@ function renderEncycloGrid() {
 
   if (showMolecules) {
     allSections.push({
-      label: '🧪 Molecules',
+      label: 'Molecules', ico: 'flask',
       ids: Object.values(E).filter(e => e.tier === 'molecule' && !e.danger).map(e => e.id)
     });
   }
   if (showCompounds) {
     allSections.push({
-      label: '🌍 Compounds',
+      label: 'Compounds', ico: 'globe',
       ids: Object.values(E).filter(e => e.tier === 'compound' && !e.danger).map(e => e.id)
     });
   }
   if (showDanger) {
     allSections.push({
-      label: '☠️ Danger Zone',
+      label: 'Danger Zone', ico: 'skull',
       ids: Object.values(E).filter(e => e.tier === 'danger' || e.danger).map(e => e.id),
       danger: true
     });
@@ -2778,7 +2939,7 @@ function renderEncycloGrid() {
     const sectionLabel = query
       ? `${sec.label} — ${filteredIds.length} match${filteredIds.length !== 1 ? 'es' : ''}`
       : `${sec.label} — ${found}/${sec.ids.length}`;
-    disc.innerHTML += `<div class="disc-section-title${sec.danger ? ' danger-title' : ''}">${sectionLabel}</div>`;
+    disc.innerHTML += `<div class="disc-section-title${sec.danger ? ' danger-title' : ''}">${icon(sec.ico, 'lbl-ico')}${sectionLabel}</div>`;
 
     let gridHtml = '<div class="disc-grid">';
     const idsToShow = query ? filteredIds : sec.ids;
@@ -2835,7 +2996,9 @@ function showPTDetail(sym) {
 
   const overlay = document.getElementById('discoveryOverlay');
   const card = document.getElementById('discoveryCard');
-  document.getElementById('discEmoji').textContent = el.emoji;
+  const ptEmoji = document.getElementById('discEmoji');
+  ptEmoji.innerHTML = iconEl(el);
+  ptEmoji.style.color = el.color;
   document.getElementById('discName').textContent = el.name;
   document.getElementById('discFormula').textContent = el.symbol;
   document.getElementById('discFormula').className = 'disc-formula ' + (isDanger ? 'danger' : 'normal');
@@ -2846,7 +3009,7 @@ function showPTDetail(sym) {
     const recipes = REACTIONS_RAW.filter(([,r]) => r === sym).map(([pair]) => {
       return pair.map(id => E[id]?.symbol || id).join(' + ') + ' → ' + el.symbol;
     });
-    const recipeHtml = recipes.length ? `<div style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.1);font-size:11px;font-weight:800;color:var(--gold)">🧪 How to make it:</div><div style="font-size:12px;margin-top:4px;line-height:1.8">${recipes.join('<br>')}</div>` : '';
+    const recipeHtml = recipes.length ? `<div style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.1);font-size:11px;font-weight:800;color:var(--gold)">${icon('flask')} How to make it:</div><div style="font-size:12px;margin-top:4px;line-height:1.8">${recipes.join('<br>')}</div>` : '';
     factEl.innerHTML = el.fact + recipeHtml;
   } else {
     factEl.textContent = el.fact;
@@ -2856,14 +3019,14 @@ function showPTDetail(sym) {
   overlay.className = 'discovery-overlay' + (isDanger ? ' danger-overlay' : '');
   card.className = 'discovery-card' + (isDanger ? ' danger-card' : '');
   document.getElementById('discCategory').className = 'disc-category ' + mode;
-  document.getElementById('discCategory').innerHTML = (isDanger ? '☠️ ' : '⚛️ ') + el.name;
+  document.getElementById('discCategory').innerHTML = icon(isDanger ? 'skull' : 'atom') + ' ' + el.name;
   document.getElementById('discFactBox').className = 'disc-fact-box ' + mode;
   document.getElementById('discFactLabel').className = 'disc-fact-label ' + mode;
-  document.getElementById('discFactLabel').textContent = isDanger ? '☢️ Hazard Report' : '🧠 Science Fact';
+  document.getElementById('discFactLabel').innerHTML = isDanger ? icon('radiation') + ' Hazard Report' : icon('brain') + ' Science Fact';
   const btn = document.getElementById('discBtn');
   btn.className = 'disc-btn ' + mode;
   const inLab = document.querySelector('#mode-lab.active');
-  btn.textContent = inLab ? 'Back to Lab ⚗️' : 'Back to Table ⚛️';
+  btn.textContent = inLab ? 'Back to Lab' : 'Back to Table';
   overlay.classList.add('show');
 }
 
@@ -2922,7 +3085,7 @@ function pRenderLearn() {
     </div>
     <div class="p-card-nav">
       <div class="p-card-btn" onclick="pPrevCard()">← Prev</div>
-      <div class="p-card-btn" onclick="pFlipCard()">🔄 Flip</div>
+      <div class="p-card-btn" onclick="pFlipCard()">${icon('refresh')} Flip</div>
       <div class="p-card-btn" onclick="pNextCard()">Next →</div>
     </div>
     <div style="text-align:center;margin-top:10px;font-size:11px;color:var(--muted);font-weight:700">${pLearnIdx+1} / ${atoms.length}</div>
@@ -2938,9 +3101,9 @@ function pFlipCard() {
   pCardFlipped = !pCardFlipped;
   if (pCardFlipped) {
     content.innerHTML = `
-      <div style="font-size:10px;font-weight:900;color:var(--teal);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">🧠 Science Fact</div>
+      <div style="font-size:10px;font-weight:900;color:var(--teal);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">${icon('brain')} Science Fact</div>
       <div class="p-learn-fact">${el.fact}</div>
-      <div style="font-size:10px;font-weight:900;color:var(--spark);text-transform:uppercase;letter-spacing:1px;margin:12px 0 6px">🔧 Real World Uses</div>
+      <div style="font-size:10px;font-weight:900;color:var(--spark);text-transform:uppercase;letter-spacing:1px;margin:12px 0 6px">${icon('wrench')} Real World Uses</div>
       <div class="p-learn-fact">${pe.use || 'Research ongoing...'}</div>
     `;
   } else {
@@ -2976,7 +3139,7 @@ function pRenderMatch() {
   screen.innerHTML = `
     <div class="p-match-stats">
       <div class="p-match-stat"><div class="p-match-val" style="color:var(--gold)">${pMatchScore}</div><div class="p-match-lbl">Score</div></div>
-      <div class="p-match-stat"><div class="p-match-val" style="color:var(--spark)">${pMatchStreak}🔥</div><div class="p-match-lbl">Streak</div></div>
+      <div class="p-match-stat"><div class="p-match-val" style="color:var(--spark)">${pMatchStreak}${icon('fire')}</div><div class="p-match-lbl">Streak</div></div>
       <div class="p-match-stat"><div class="p-match-val" style="color:var(--teal)">${pMatchCorrect}</div><div class="p-match-lbl">Correct</div></div>
     </div>
     <div class="p-match-prompt">${prompt}</div>
@@ -3032,7 +3195,7 @@ function pRenderHunt() {
       <div class="p-match-stat"><div class="p-match-val" style="color:var(--teal)">${pHuntCorrect}</div><div class="p-match-lbl">Found</div></div>
     </div>
     <div class="p-hunt-clue">
-      <div style="font-size:10px;font-weight:900;color:var(--teal);text-transform:uppercase;margin-bottom:6px">🔍 Find This Element</div>
+      <div style="font-size:10px;font-weight:900;color:var(--teal);text-transform:uppercase;margin-bottom:6px">${icon('search')} Find This Element</div>
       <div class="p-hunt-clue-text">${clue}</div>
       <div class="p-hunt-hint">Category: ${pe.cat}</div>
     </div>
@@ -3115,6 +3278,7 @@ function pCheckUnlock() {
 // ═══════════════════════════════════════════════════════
 // INIT
 // ═══════════════════════════════════════════════════════
+hydrateIcons();
 loadState();
 // Retroactively apply any unlocks from previous sessions
 Object.entries(ATOM_UNLOCKS).forEach(([trigger, atoms]) => {

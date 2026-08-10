@@ -55,6 +55,10 @@ app.get('/data.js', (req, res) => {
   res.setHeader('Content-Type', 'application/javascript');
   res.sendFile(path.join(__dirname, 'data.js'));
 });
+app.get('/icons.js', (req, res) => {
+  res.setHeader('Content-Type', 'application/javascript');
+  res.sendFile(path.join(__dirname, 'icons.js'));
+});
 
 // ── Save progress ──
 app.post('/api/save', async (req, res) => {
