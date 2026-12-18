@@ -103,7 +103,7 @@ body {
 }
 
 /* ── Logo lockup [ticket-1290] — flask mark + wordmark ── */
-.logo { display: flex; align-items: center; gap: 8px; }
+.logo { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .logo-mark {
   width: 34px; height: 34px; flex-shrink: 0;
   filter: drop-shadow(0 2px 9px rgba(255,210,63,0.35));
@@ -135,6 +135,7 @@ body {
 }
 
 .stats-row {
+  flex-shrink: 0;
   display: flex;
   gap: 8px;
   align-items: center;
@@ -180,7 +181,10 @@ body {
   padding: 0 var(--safe-r) var(--safe-b) var(--safe-l);
 }
 .bottom-nav-item {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  outline-offset: -4px;
+  border-radius: 12px;
   padding: 8px 4px 6px;
   text-align: center;
   cursor: pointer;
@@ -188,7 +192,7 @@ body {
   transition: color 0.2s;
 }
 .bottom-nav-icon { font-size: 18px; display: block; margin-bottom: 1px; }
-.bottom-nav-label { display: block; font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.3px; }
+.bottom-nav-label { display: block; font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bottom-nav-item.active { color: var(--gold); }
 
 /* ── PERIODIC MODE ── */
@@ -210,7 +214,7 @@ body {
 .p-screen.active { display: block; }
 
 /* Periodic Table grid */
-.pt-grid { display: grid; grid-template-columns: repeat(18,1fr); gap: 2px; margin-bottom: 12px; }
+.pt-grid { display: grid; grid-template-columns: repeat(18,minmax(0,1fr)); gap: 2px; margin-bottom: 12px; container-type: inline-size; }
 .pt-cell {
   aspect-ratio: 1; border-radius: 4px;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -221,8 +225,15 @@ body {
 .pt-cell.locked { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.05); }
 .pt-cell.locked::after { content: '?'; color: rgba(255,255,255,0.12); font-size: max(2vw,7px); }
 .pt-cell.unlocked { box-shadow: 0 2px 8px var(--cat-color, rgba(0,0,0,0.4)); }
-.pt-sym { font-size: max(2.2vw,8px); font-weight: 900; line-height: 1; }
-.pt-num { font-size: max(1.2vw,5px); font-weight: 700; opacity: 0.75; line-height: 1; }
+.pt-sym { font-size: max(2.2vw,8px); font-size: 2.6cqw; font-weight: 900; line-height: 1; letter-spacing: -0.02em; }
+.pt-num { font-size: max(1.2vw,5px); font-size: 1.6cqw; font-weight: 700; opacity: 0.75; line-height: 1; }
+.pt-cell.locked::after { font-size: 2.4cqw; }
+/* Small tables: the atomic number is unreadable, so give the symbol the room */
+@container (max-width: 420px) {
+  .pt-num { display: none; }
+  .pt-sym { font-size: 3cqw; }
+  .pt-cell { border-radius: 3px; }
+}
 
 /* Learn card */
 .p-learn-card {
@@ -859,7 +870,7 @@ body {
 .disc-btn.danger { background: linear-gradient(135deg, #AA0022, var(--danger)); box-shadow: 0 4px 20px rgba(255,34,68,0.5); }
 
 /* ── Collection progress ── */
-.encyclo-top { padding: 12px 14px 4px; display: flex; justify-content: space-between; align-items: baseline; flex-shrink: 0; }
+.encyclo-top { padding: 12px 14px 4px; display: flex; justify-content: space-between; align-items: baseline; flex-shrink: 0; gap: 2px 10px; flex-wrap: wrap; }
 .encyclo-heading { font-family: 'Fredoka One', cursive; font-size: 20px; color: var(--gold); }
 .encyclo-progress { padding: 2px 14px 10px; flex-shrink: 0; }
 .encyclo-progress-count { font-size: 12px; font-weight: 900; color: var(--gold); font-variant-numeric: tabular-nums; }
@@ -1150,7 +1161,7 @@ body {
 /* ── Mobile-friendly: phones (max-width 600px) ── */
 @media (max-width: 600px) {
   /* Header */
-  .header { height: 52px; padding: 0 10px; }
+  .header { height: calc(52px + var(--safe-t)); padding: var(--safe-t) max(10px, var(--safe-r)) 0 max(10px, var(--safe-l)); }
   .logo-word { font-size: 21px; }
   .logo-mark { width: 30px; height: 30px; }
   .stat-pill { font-size: 13px; padding: 7px 12px; min-height: 36px; }
@@ -1166,10 +1177,6 @@ body {
 
   /* Periodic table grid — wider cells, bigger text */
   .pt-grid { gap: 1.5px; }
-  .pt-cell { font-size: max(2.4vw, 8px); }
-  .pt-sym { font-size: max(2.8vw, 10px); }
-  .pt-num { font-size: max(1.6vw, 7px); }
-  .pt-cell.locked::after { font-size: max(2.6vw, 9px); }
 
   /* Category legend */
   .p-cat-dot { font-size: 11px; }
@@ -1319,6 +1326,16 @@ a.set-row { color: inherit; text-decoration: none; }
   .logo-word { font-size: 18px; letter-spacing: 1px; }
   .stat-pill { padding: 7px 9px; }
   .stats-row { gap: 6px; }
+}
+@media (max-width: 339px) {
+  .logo-word { display: none; }
+  .bottom-nav-label { font-size: 8.5px; letter-spacing: 0; }
+  .bottom-nav-item { padding-left: 2px; padding-right: 2px; }
+  .encyclo-heading { font-size: 17px; }
+}
+@media (max-width: 289px) {
+  .bottom-nav-label { font-size: 7.5px; }
+  .stat-pill { padding: 7px 7px; font-size: 12px; }
 }
 
 /* ── Reduced motion [ticket-1291]: keep the feedback, drop the loops ── */
