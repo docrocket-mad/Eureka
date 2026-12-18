@@ -1753,10 +1753,42 @@ const eurekaPush = (function() {
 const AudioCtx = window.AudioContext || window.webkitAudioContext;
 let audioCtx = null;
 let sfxOn = store.get('eureka_sfx') !== 'off';
-let musicOn = store.get('eureka_music') !== 'off';
+// Music starts on in the store apps, where silent mode can be honoured. On the
+// web it starts off: an Android browser cannot tell that the phone is on silent.
+const savedMusic = store.get('eureka_music');
+let musicOn = savedMusic ? savedMusic === 'on' : IS_NATIVE;
+
+// ── Respect the phone's silent mode ──
+// iOS: an "ambient" audio session makes music and effects obey the ring/silent
+// switch (and mix with the player's own audio instead of stopping it).
+try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {}
+
+// Android plays media whatever the ringer mode is, so the native app asks the
+// system directly (RingerPlugin). Browsers have no way to ask.
+let deviceSilent = false;
+let ringerCheckedAt = 0;
+const Ringer = (() => {
+  try {
+    const C = window.Capacitor;
+    if (!IS_NATIVE || C.getPlatform() !== 'android') return null;
+    return C.registerPlugin ? C.registerPlugin('Ringer') : (C.Plugins && C.Plugins.Ringer) || null;
+  } catch (e) { return null; }
+})();
+function checkRinger(force) {
+  if (!Ringer) return;
+  const now = Date.now();
+  if (!force && now - ringerCheckedAt < 1500) return;
+  ringerCheckedAt = now;
+  Ringer.getMode().then(r => {
+    const was = deviceSilent;
+    deviceSilent = !!(r && r.silent);
+    if (deviceSilent) bgMusic.pause();
+    else if (was) playMusic();
+  }).catch(() => {});
+}
 
 function playTone(freq, type, duration, volume, delay) {
-  if (!sfxOn || !AudioCtx) return;
+  if (!sfxOn || deviceSilent || !AudioCtx) return;
   try {
     if (!audioCtx) audioCtx = new AudioCtx();
     if (audioCtx.state !== 'running') audioCtx.resume().catch(() => {});
@@ -1829,7 +1861,8 @@ bgMusic.volume = 0.18;
 bgMusic.src = '/music/eureka-loop.mp3';
 
 function playMusic() {
-  if (musicOn && bgMusic.paused && !document.hidden) bgMusic.play().catch(() => {});
+  checkRinger();
+  if (musicOn && !deviceSilent && bgMusic.paused && !document.hidden) bgMusic.play().catch(() => {});
 }
 
 function syncSoundUI() {
@@ -1856,6 +1889,8 @@ function toggleSfx() {
 
 // Browsers only allow audio after a gesture; these also bring the music back
 // after an interruption such as a phone call.
+checkRinger(true);
+if (Ringer) setInterval(() => { if (!document.hidden) checkRinger(); }, 3000);
 document.addEventListener('click', playMusic);
 document.addEventListener('touchend', playMusic);
 
@@ -1865,6 +1900,7 @@ document.addEventListener('visibilitychange', () => {
     bgMusic.pause();
     if (audioCtx && audioCtx.state === 'running') audioCtx.suspend().catch(() => {});
   } else {
+    checkRinger(true);
     if (musicOn && bgMusic.currentTime > 0) playMusic();
   }
 });
