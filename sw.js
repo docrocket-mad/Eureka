@@ -1,19 +1,23 @@
-const CACHE_NAME = 'eureka-v2-push';
+// Web (PWA) only — the store builds bundle every file and never register this.
+const CACHE_NAME = 'eureka-v3';
 const ASSETS = [
   '/',
   '/data.js',
+  '/icons.js',
+  '/privacy.html',
   '/manifest.json',
+  '/fonts/nunito-latin.woff2',
+  '/fonts/fredoka-one-latin.woff2',
   '/icons/icon-192x192.png',
   '/icons/icon-512x512.png',
   '/images/dr-rocket.png',
-  '/music/eureka-loop.mp3',
+  '/images/eureka-mark.svg',
 ];
 
-// Install — cache core assets
+// Install — cache the core game. The music track is several MB, so it is
+// cached the first time it actually plays instead of blocking install.
 self.addEventListener('install', e => {
-  e.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS))
-  );
+  e.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS)));
   self.skipWaiting();
 });
 
@@ -54,19 +58,21 @@ self.addEventListener('notificationclick', e => {
 
 // Fetch — network first, fall back to cache
 self.addEventListener('fetch', e => {
-  // Skip non-GET and API calls (save/load need live server)
-  if (e.request.method !== 'GET' || e.request.url.includes('/api/')) return;
+  const url = new URL(e.request.url);
+  // Only same-origin GETs; API calls need the live server, and ranged media
+  // requests (the music) can't be answered from a cached full response.
+  if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/') || e.request.headers.has('range')) return;
 
   e.respondWith(
     fetch(e.request)
       .then(resp => {
-        // Cache successful responses
-        if (resp.ok) {
+        if (resp.ok && resp.status === 200) {
           const clone = resp.clone();
           caches.open(CACHE_NAME).then(cache => cache.put(e.request, clone));
         }
         return resp;
       })
-      .catch(() => caches.match(e.request))
+      .catch(() => caches.match(e.request, { ignoreSearch: true }).then(hit => hit || Response.error()))
   );
 });

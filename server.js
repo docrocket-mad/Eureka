@@ -4,7 +4,36 @@ const crypto = require('crypto');
 const path = require('path');
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '64kb' }));
+
+// The Android and iOS apps load the game from the device, so their API calls
+// arrive cross-origin from these fixed WebView origins. Nothing here uses
+// cookies; the only credential is the save code in the request itself.
+const APP_ORIGINS = new Set(['capacitor://localhost', 'https://localhost', 'http://localhost']);
+app.use('/api', (req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && APP_ORIGINS.has(origin)) {
+    res.set('Access-Control-Allow-Origin', origin);
+    res.set('Vary', 'Origin');
+    res.set('Access-Control-Allow-Headers', 'Content-Type');
+    res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.set('Access-Control-Max-Age', '86400');
+    if (req.method === 'OPTIONS') return res.sendStatus(204);
+  }
+  next();
+});
+
+const CODE_RE = /^[0-9A-F]{8}$/;
+// A save is a list of discovery ids — short strings, a few hundred at most.
+function cleanDiscovered(list) {
+  if (!Array.isArray(list) || list.length > 1000) return null;
+  const out = new Set();
+  for (const id of list) {
+    if (typeof id !== 'string' || !/^[A-Za-z0-9_]{1,40}$/.test(id)) return null;
+    out.add(id);
+  }
+  return [...out];
+}
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
@@ -37,6 +66,10 @@ app.use(require('./lib/bug-reporter')({
 app.use('/images', express.static(path.join(__dirname, 'images')));
 app.use('/music', express.static(path.join(__dirname, 'music')));
 app.use('/icons', express.static(path.join(__dirname, 'icons')));
+app.use('/fonts', express.static(path.join(__dirname, 'fonts'), { maxAge: '30d' }));
+app.get(['/privacy', '/privacy.html'], (req, res) => {
+  res.sendFile(path.join(__dirname, 'privacy.html'));
+});
 app.get('/manifest.json', (req, res) => {
   res.sendFile(path.join(__dirname, 'manifest.json'));
 });
@@ -63,17 +96,20 @@ app.get('/icons.js', (req, res) => {
 // ── Save progress ──
 app.post('/api/save', async (req, res) => {
   try {
-    const { code, discovered } = req.body;
-    if (!Array.isArray(discovered)) return res.status(400).json({ error: 'discovered must be an array' });
+    const body = req.body || {};
+    const discovered = cleanDiscovered(body.discovered);
+    if (!discovered) return res.status(400).json({ error: 'Invalid save data' });
 
-    if (code) {
+    if (body.code) {
+      const code = String(body.code).toUpperCase();
+      if (!CODE_RE.test(code)) return res.status(400).json({ error: 'Invalid save code' });
       // Update existing save
       const result = await pool.query(
         'UPDATE saves SET discovered = $1, updated_at = NOW() WHERE code = $2 RETURNING code',
-        [discovered, code.toUpperCase()]
+        [discovered, code]
       );
       if (result.rowCount === 0) return res.status(404).json({ error: 'Save code not found' });
-      return res.json({ code: code.toUpperCase(), saved: true });
+      return res.json({ code, saved: true });
     }
 
     // New save
@@ -92,9 +128,11 @@ app.post('/api/save', async (req, res) => {
 // ── Load progress ──
 app.get('/api/load/:code', async (req, res) => {
   try {
+    const code = String(req.params.code).toUpperCase();
+    if (!CODE_RE.test(code)) return res.status(404).json({ error: 'Save code not found' });
     const result = await pool.query(
       'SELECT discovered, updated_at FROM saves WHERE code = $1',
-      [req.params.code.toUpperCase()]
+      [code]
     );
     if (result.rows.length === 0) return res.status(404).json({ error: 'Save code not found' });
     res.json({ discovered: result.rows[0].discovered, updated_at: result.rows[0].updated_at });
@@ -110,11 +148,16 @@ const ARTIFICER_KEY = process.env.ARTIFICER_WEBHOOK_KEY || '';
 
 app.post('/api/report', async (req, res) => {
   try {
-    const { text, ticket_type, meta } = req.body;
+    const body = req.body || {};
+    const text = typeof body.text === 'string' ? body.text.trim().slice(0, 2000) : '';
     if (!text) return res.status(400).json({ error: 'No report text' });
+    const ticket_type = body.ticket_type === 'feature' ? 'feature' : 'bug';
+    const m = body.meta && typeof body.meta === 'object' ? body.meta : {};
+    const field = v => (v === undefined || v === null ? '' : String(v).slice(0, 300));
+    const meta = { version: field(m.version), discovered: field(m.discovered), browser: field(m.browser), screen: field(m.screen), timestamp: field(m.timestamp) };
 
     const title = text.length > 80 ? text.slice(0, 77) + '...' : text;
-    const description = `${text}\n\n---\nDiscovered: ${meta?.discovered || '?'} elements\nBrowser: ${meta?.browser || 'unknown'}\nScreen: ${meta?.screen || '?'}\nTime: ${meta?.timestamp || new Date().toISOString()}`;
+    const description = `${text}\n\n---\nVersion: ${meta.version || '?'}\nDiscovered: ${meta.discovered || '?'} elements\nBrowser: ${meta?.browser || 'unknown'}\nScreen: ${meta?.screen || '?'}\nTime: ${meta?.timestamp || new Date().toISOString()}`;
 
     if (ARTIFICER_KEY) {
       const https = require('https');
@@ -124,7 +167,7 @@ app.post('/api/report', async (req, res) => {
         priority: 'medium',
         title: `[Eureka] ${title}`,
         description,
-        reporter: 'Eureka Player (voice)',
+        reporter: 'Eureka Player',
         ticket_type: ticket_type || 'bug',
       });
       await new Promise((resolve, reject) => {

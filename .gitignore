@@ -9,3 +9,11 @@ android/build/
 ios/App/Pods/
 ios/App/App/public/
 ios/App/output/
+
+# signing material — never commit
+*.jks
+*.keystore
+keystore.properties
+*.p8
+*.p12
+*.mobileprovision

@@ -2,18 +2,36 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#FFD23F">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#08080F">
+<meta name="description" content="Discover elements, combine molecules, and learn chemistry through play.">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- Native builds have no server of their own: scripts/build-www.js writes the
+     production API origin here (EUREKA_API_URL). Empty = online features hidden. -->
+<meta name="eureka-api" content="">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" type="image/svg+xml" href="/images/eureka-mark.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192x192.png">
 <link rel="apple-touch-icon" href="/icons/icon-192x192.png">
 <title>Eureka! Chemistry</title>
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Fredoka+One&display=swap" rel="stylesheet">
 <style>
-* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
+/* Fonts ship with the app so it looks right with no network (both SIL OFL). */
+@font-face {
+  font-family: 'Nunito'; font-style: normal; font-weight: 400 900; font-display: swap;
+  src: url('/fonts/nunito-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Fredoka One'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url('/fonts/fredoka-one-latin.woff2') format('woff2');
+}
+
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+/* iOS will not put a caret in a field that inherits user-select:none */
+input, textarea { user-select:text; -webkit-user-select:text; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 :root {
   --dark: #08080F;
@@ -22,7 +40,11 @@
   --card2: #1A1A28;
   --border: rgba(255,255,255,0.07);
   --text: #F0F0FF;
-  --muted: #55558A;
+  --muted: #7C7CB0;
+  --safe-t: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  --safe-b: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+  --safe-l: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
+  --safe-r: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
   --spark: #FF6B35;
   --gold: #FFD23F;
   --teal: #00E5B0;
@@ -30,6 +52,8 @@
   --pink: #FF6B9D;
   --danger: #FF2244;
   --danger-glow: rgba(255,34,68,0.6);
+  --tile: 26px;              /* the glyph circle */
+  --cell: 44px;              /* grid cell — wide enough for the symbol caption */
   --ease: cubic-bezier(0.2,0.8,0.3,1);
   --ease-pop: cubic-bezier(0.175,0.885,0.32,1.275);
   --lock-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.6' y='10.2' width='14.8' height='10.8' rx='2.2'/%3E%3Cpath d='M8 10.2V7.6a4 4 0 0 1 8 0v2.6'/%3E%3C/svg%3E");
@@ -59,16 +83,18 @@ body {
   overflow: hidden;
   position: fixed;
   width: 100%;
+  overscroll-behavior: none;
+  touch-action: manipulation;
 }
 @supports (height: 100dvh) { body { height: 100dvh; } }
 
 /* ── HEADER ── */
 .header {
-  height: 58px;
+  height: calc(58px + var(--safe-t));
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 14px;
+  padding: var(--safe-t) max(14px, var(--safe-r)) 0 max(14px, var(--safe-l));
   background: rgba(8,8,15,0.97);
   border-bottom: 1px solid var(--border);
   position: relative;
@@ -127,25 +153,14 @@ body {
 .stat-pill.gold { background: rgba(255,210,63,0.12); border: 1px solid rgba(255,210,63,0.25); color: var(--gold); }
 .stat-pill.danger { background: rgba(255,34,68,0.12); border: 1px solid rgba(255,34,68,0.3); color: var(--danger); }
 .stat-pill:active { opacity: 0.7; }
-
-/* ── UNLOCK BANNER ── */
-.unlock-banner {
-  background: linear-gradient(135deg, rgba(255,210,63,0.15), rgba(255,107,53,0.1));
-  border-bottom: 1px solid rgba(255,210,63,0.2);
-  padding: 8px 16px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--gold);
-  flex-shrink: 0;
-  transition: max-height 0.4s var(--ease), padding 0.4s var(--ease), opacity 0.4s var(--ease);
-  overflow: hidden;
-  max-height: 40px;
+.icon-btn {
+  width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; color: var(--blue);
+  background: rgba(77,159,255,0.12);
+  border: 1px solid rgba(77,159,255,0.25);
 }
-.unlock-banner.hidden { max-height: 0; padding: 0 16px; border: none; opacity: 0; }
-.unlock-banner-left { display: flex; align-items: center; gap: 8px; }
+.icon-btn:active { opacity: 0.7; }
 
 /* ── LAYOUT ── */
 .app { display: flex; flex-direction: column; height: 100dvh; height: 100vh; }
@@ -162,17 +177,19 @@ body {
   border-top: 1px solid var(--border);
   flex-shrink: 0;
   z-index: 50;
+  padding: 0 var(--safe-r) var(--safe-b) var(--safe-l);
 }
 .bottom-nav-item {
   flex: 1;
   padding: 8px 4px 6px;
   text-align: center;
   cursor: pointer;
+  color: var(--muted);
   transition: color 0.2s;
 }
 .bottom-nav-icon { font-size: 18px; display: block; margin-bottom: 1px; }
-.bottom-nav-label { font-size: 8px; font-weight: 900; color: var(--muted); text-transform: uppercase; letter-spacing: 0.3px; }
-.bottom-nav-item.active .bottom-nav-label { color: var(--gold); }
+.bottom-nav-label { display: block; font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.3px; }
+.bottom-nav-item.active { color: var(--gold); }
 
 /* ── PERIODIC MODE ── */
 .p-tab-bar {
@@ -182,8 +199,8 @@ body {
   flex-shrink: 0;
 }
 .p-tab {
-  flex: 1; padding: 9px 4px; text-align: center;
-  font-size: 10px; font-weight: 900; color: var(--muted);
+  flex: 1; padding: 10px 4px; text-align: center;
+  font-size: 11px; font-weight: 900; color: var(--muted);
   cursor: pointer; text-transform: uppercase;
   border-bottom: 2px solid transparent; transition: color 0.2s var(--ease), border-color 0.2s var(--ease);
 }
@@ -228,7 +245,7 @@ body {
 .p-match-val { font-size: 22px; font-weight: 900; }
 .p-match-lbl { font-size: 9px; font-weight: 800; color: var(--muted); text-transform: uppercase; }
 .p-match-prompt { font-size: 12px; color: var(--muted); font-weight: 800; text-align: center; margin-bottom: 8px; }
-.p-match-question { font-family: 'Fredoka One', cursive; font-size: 48px; text-align: center; color: var(--gold); margin-bottom: 16px; }
+.p-match-question { font-family: 'Fredoka One', cursive; font-size: 48px; line-height: 1.15; overflow-wrap: anywhere; text-align: center; color: var(--gold); margin-bottom: 16px; }
 .p-match-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 360px; margin: 0 auto; }
 .p-match-opt {
   background: var(--card); border: 1px solid var(--border); border-radius: 14px;
@@ -259,6 +276,7 @@ body {
 .p-cat-swatch { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
 
 /* Discovery encyclopedia below periodic table */
+.disc-section-title:empty { display: none; }
 .disc-section-title {
   font-size: 10px; font-weight: 900;
   text-transform: uppercase; letter-spacing: 1.5px;
@@ -333,7 +351,7 @@ body {
   border-radius: 12px;
   padding: 10px 14px 10px 36px;
   font-family: 'Nunito', sans-serif;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 700;
   color: var(--text);
   outline: none;
@@ -374,6 +392,8 @@ body {
   -webkit-overflow-scrolling: touch;
 }
 .encyclo-filter-tabs::-webkit-scrollbar { display: none; }
+.encyclo-scroll { flex: 1; overflow-y: auto; padding: 0 8px 14px; -webkit-overflow-scrolling: touch; }
+.encyclo-scroll .p-cat-legend { padding: 0 6px; }
 .encyclo-filter-tab {
   flex-shrink: 0;
   padding: 6px 14px;
@@ -525,6 +545,8 @@ body {
   max-height: 38vh;
   overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
   width: 100%;
 }
@@ -539,88 +561,120 @@ body {
   padding: 3px 0 6px;
 }
 
-.tray-section-label {
-  flex-shrink: 0;
+/* Each group gets its own little bucket; buckets flow into as many
+   columns as the tray is wide. */
+.tray-buckets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  align-items: start;
+  gap: 6px;
+  padding: 4px 10px 2px;
+}
+
+.tray-bucket {
+  background: rgba(255,255,255,0.025);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 5px 7px 7px;
+  min-width: 0;
+}
+.tray-bucket.danger-bucket {
+  background: rgba(255,34,68,0.05);
+  border-color: rgba(255,34,68,0.22);
+}
+
+.tray-bucket-head {
   display: flex; align-items: center; gap: 5px;
-  font-size: 9px;
-  font-weight: 900;
+  font-size: 9px; font-weight: 900;
   color: var(--muted);
   text-transform: uppercase;
-  letter-spacing: 0.5px;
-  padding: 4px 12px 2px;
-  border-top: 1px solid var(--border);
+  letter-spacing: 0.6px;
+  padding: 0 2px 5px;
 }
-.tray-section-label:first-child { border-top: none; }
-.tray-section-label.danger-label { color: var(--danger); }
-.tray-section-label .lbl-ico { width: 12px; height: 12px; opacity: 0.9; }
+.tray-bucket.danger-bucket .tray-bucket-head { color: var(--danger); }
+.tray-bucket-head .lbl-ico { width: 10px; height: 10px; opacity: 0.9; }
+.tray-bucket-count {
+  margin-left: auto;
+  font-size: 8px;
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
 
 /* Compact grid — every live element visible at once, nothing scrolls sideways */
 .tray-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
-  gap: 6px;
-  padding: 3px 12px 2px;
+  grid-template-columns: repeat(auto-fill, minmax(var(--cell), 1fr));
+  gap: 5px 3px;
   justify-items: center;
 }
 
 .tray-item {
   position: relative;
-  width: 42px; height: 42px;
+  display: flex; flex-direction: column;
+  align-items: center; gap: 2px;
+  max-width: 100%;
   cursor: grab;
   touch-action: none;
-  transition: transform 0.16s cubic-bezier(0.2,0.8,0.3,1);
+  transition: transform 0.16s var(--ease);
 }
-.tray-item:hover { transform: translateY(-2px) scale(1.09); z-index: 5; }
+@media (hover: hover) { .tray-item:hover { transform: translateY(-2px) scale(1.18); z-index: 5; } }
 .tray-item:active { transform: scale(0.9); }
+/* When the tray is tall enough to scroll, a swipe scrolls it and a short
+   press-and-hold (or a sideways pull) picks the tile up instead. */
+.tray.scrollable .tray-item { touch-action: pan-y; }
+.tray-item.armed { transform: scale(1.22); z-index: 5; }
+
+/* the circle itself — the badge anchors here, not to the whole cell */
+.tray-mark { position: relative; width: var(--tile); height: var(--tile); }
+
+.tray-symbol {
+  font-size: 8.5px; font-weight: 900; line-height: 1.1;
+  color: rgba(240,240,255,0.85);
+  max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  text-align: center;
+}
+.tray-symbol.danger-symbol { color: rgba(255,120,130,0.9); }
 
 .tray-bubble {
   width: 100%; height: 100%;
-  padding: 0 3px;
   border-radius: 50%;
-  display: flex; flex-direction: column;
+  display: flex;
   align-items: center; justify-content: center;
   position: relative; overflow: hidden;
 }
+.tray-bubble .ico { width: 62%; height: 62%; stroke-width: 2.1; }
 .tray-bubble::after {
   content: '';
   position: absolute;
-  top: 5px; left: 8px;
-  width: 11px; height: 7px;
-  background: rgba(255,255,255,0.28);
+  top: 3px; left: 4px;
+  width: 7px; height: 4px;
+  background: rgba(255,255,255,0.3);
   border-radius: 50%;
   transform: rotate(-30deg);
   pointer-events: none;
 }
 .tray-bubble.danger-tray { animation: dangerPulse 2s ease-in-out infinite; }
 
-.tray-symbol {
-  font-size: 13px; font-weight: 900; line-height: 1.05;
-  text-align: center; max-width: 100%;
-  overflow-wrap: anywhere;
-}
-.tray-symbol.sm { font-size: 9px; }
-.tray-symbol.xs { font-size: 6.5px; letter-spacing: -0.2px; }
-.tray-sub { font-size: 7px; font-weight: 700; opacity: 0.85; line-height: 1; }
-
 .discovery-badge {
   position: absolute;
-  top: -3px; right: -3px;
-  min-width: 15px; height: 15px;
+  top: -4px; right: -5px;
+  min-width: 12px; height: 12px;
   background: var(--gold);
   color: #111;
-  font-size: 9px;
+  font-size: 8px;
   font-weight: 900;
-  border-radius: 8px;
+  border-radius: 6px;
   display: flex; align-items: center; justify-content: center;
-  padding: 0 3px;
+  padding: 0 2px;
   z-index: 3;
   line-height: 1;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.5);
 }
 
 .tray-empty {
   padding: 16px 20px;
-  font-size: 11px;
+  font-size: 13px; font-weight: 700;
   line-height: 1.55;
   color: var(--muted);
   text-align: center;
@@ -645,6 +699,7 @@ body {
   box-shadow: 0 4px 14px rgba(0,0,0,0.5);
 }
 .tray-tip.show { opacity: 1; transform: translate(-50%,-100%) translateY(0); }
+.tray-tip b { color: var(--gold); font-weight: 900; margin-left: 6px; }
 
 /* Ghost tile that rides the cursor while dragging out of the tray */
 .tray-ghost {
@@ -666,7 +721,7 @@ body {
 /* clear btn */
 .trash-btn {
   position: absolute;
-  bottom: 14px; right: 10px;
+  bottom: 14px; right: max(10px, var(--safe-r));
   width: 52px; height: 52px;
   background: rgba(255,255,255,0.05);
   border: 2px dashed rgba(255,255,255,0.12);
@@ -692,7 +747,7 @@ body {
   position: fixed; inset: 0; z-index: 200;
   display: flex; align-items: center; justify-content: center;
   background: rgba(8,8,15,0.88);
-  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
   opacity: 0; pointer-events: none;
   transition: opacity 0.3s;
 }
@@ -704,13 +759,17 @@ body {
   border-radius: 28px;
   padding: 28px 24px 24px;
   text-align: center;
-  max-width: 330px;
+  max-width: 340px;
   width: 92%;
+  max-height: calc(100% - 32px - var(--safe-t) - var(--safe-b));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
   border: 1px solid rgba(255,255,255,0.07);
-  animation: cardSlam 0.4s cubic-bezier(0.175,0.885,0.32,1.275) both;
   position: relative;
-  overflow: hidden;
 }
+.discovery-card::-webkit-scrollbar { display: none; }
+.discovery-overlay.show .discovery-card { animation: cardSlam 0.4s var(--ease-pop) both; }
 .discovery-card.danger-card {
   border-color: rgba(255,34,68,0.4);
   background: #150508;
@@ -756,6 +815,11 @@ body {
 
 .disc-name { font-size: 20px; font-weight: 900; margin-bottom: 14px; }
 
+.disc-recipe { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1); }
+.disc-recipe-label { font-size: 11px; font-weight: 800; color: var(--gold); }
+.disc-recipe-list { font-size: 12px; margin-top: 4px; line-height: 1.8; }
+
+.disc-reaction:empty { display: none; }
 .disc-reaction {
   font-size: 12px; color: var(--muted); font-weight: 700;
   background: rgba(255,255,255,0.04);
@@ -794,98 +858,30 @@ body {
 .disc-btn.normal { background: linear-gradient(135deg, var(--spark), #FF3B6B); box-shadow: 0 4px 20px rgba(255,107,53,0.4); }
 .disc-btn.danger { background: linear-gradient(135deg, #AA0022, var(--danger)); box-shadow: 0 4px 20px rgba(255,34,68,0.5); }
 
-/* ── ENCYCLOPEDIA ── */
-.encyclo-overlay {
-  position: fixed; inset: 0; z-index: 150;
-  background: var(--dark);
-  transform: translateY(100%);
-  transition: transform 0.35s cubic-bezier(0.32,0.72,0,1);
-  display: flex; flex-direction: column;
+/* ── Collection progress ── */
+.encyclo-top { padding: 12px 14px 4px; display: flex; justify-content: space-between; align-items: baseline; flex-shrink: 0; }
+.encyclo-heading { font-family: 'Fredoka One', cursive; font-size: 20px; color: var(--gold); }
+.encyclo-progress { padding: 2px 14px 10px; flex-shrink: 0; }
+.encyclo-progress-count { font-size: 12px; font-weight: 900; color: var(--gold); font-variant-numeric: tabular-nums; }
+.encyclo-progress-track {
+  height: 7px;
+  background: rgba(255,255,255,0.06);
+  border-radius: 99px;
+  overflow: hidden;
 }
-.encyclo-overlay.show { transform: translateY(0); }
-
-.encyclo-header {
-  padding: 16px 18px 12px;
-  border-bottom: 1px solid var(--border);
-  display: flex; align-items: center; justify-content: space-between;
-  flex-shrink: 0;
-}
-.encyclo-title { font-family: 'Fredoka One', cursive; font-size: 22px; color: var(--gold); }
-.encyclo-sub { font-size: 11px; color: var(--muted); font-weight: 700; margin-top: 2px; }
-.encyclo-close {
-  width: 36px; height: 36px;
-  background: rgba(255,255,255,0.07); border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 16px; cursor: pointer;
+.encyclo-progress-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--teal), var(--gold) 60%, var(--spark));
+  box-shadow: 0 0 12px rgba(255,210,63,0.35);
+  transition: width 0.6s var(--ease);
 }
 
-.encyclo-sections { flex: 1; overflow-y: auto; padding: 14px; }
-
-.encyclo-section-title {
-  font-size: 10px; font-weight: 900;
-  text-transform: uppercase; letter-spacing: 1.5px;
-  color: var(--muted); margin-bottom: 10px; margin-top: 18px;
-  display: flex; align-items: center; gap: 6px;
-}
-.encyclo-section-title:first-child { margin-top: 0; }
-.danger-section-title { color: var(--danger) !important; }
-
-.encyclo-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  margin-bottom: 4px;
-}
-
-.encyclo-item {
-  background: var(--card2);
-  border-radius: 12px;
-  padding: 10px 6px;
-  display: flex; flex-direction: column;
-  align-items: center; gap: 5px;
-  border: 1px solid var(--border);
-}
-.encyclo-item.danger-item { border-color: rgba(255,34,68,0.2); background: #120408; }
-
-.encyclo-bubble {
-  width: 40px; height: 40px;
-  border-radius: 50%;
-  display: flex; flex-direction: column;
-  align-items: center; justify-content: center;
-  font-size: 12px; font-weight: 900;
-  position: relative; overflow: hidden;
-}
-.encyclo-bubble::after {
-  content:''; position:absolute;
-  top:5px; left:7px;
-  width:10px; height:7px;
-  background:rgba(255,255,255,0.25);
-  border-radius:50%; transform:rotate(-30deg);
-}
-.encyclo-name { font-size: 8px; font-weight: 800; text-align: center; color: rgba(240,240,255,0.7); line-height: 1.3; }
-
-.encyclo-locked-item {
-  background: rgba(255,255,255,0.02);
-  border-color: rgba(255,255,255,0.04);
-}
-.encyclo-locked-item .encyclo-bubble {
-  background: rgba(255,255,255,0.04) !important;
-}
-.encyclo-locked-item .encyclo-bubble * { opacity: 0; }
-.encyclo-locked-item .encyclo-bubble::before {
-  content: ''; width: 14px; height: 14px;
-  background: var(--text);
-  -webkit-mask: var(--lock-mask) center/contain no-repeat; mask: var(--lock-mask) center/contain no-repeat;
-  position: absolute; opacity: 0.28;
-  top:50%; left:50%; transform:translate(-50%,-50%);
-}
-.encyclo-locked-item .encyclo-name { opacity: 0.2; }
-
-/* ── PROF GIZMO ── */
+/* ── DR. ROCKET (the lab assistant; `gizmo` in code) ── */
 .gizmo-wrap {
   position: absolute;
   bottom: 6px;
-  left: 2px;
+  left: max(2px, var(--safe-l));
   z-index: 45;
   display: flex;
   flex-direction: column-reverse;
@@ -901,11 +897,11 @@ body {
   border: 1.5px solid rgba(255,210,63,0.3);
   border-radius: 12px;
   border-bottom-left-radius: 3px;
-  padding: 5px 8px;
-  font-size: 9px;
+  padding: 7px 10px;
+  font-size: 11px;
   font-weight: 800;
   color: var(--text);
-  max-width: 160px;
+  max-width: 200px;
   line-height: 1.4;
   opacity: 0;
   transform: translateY(6px) scale(0.92);
@@ -932,6 +928,7 @@ body {
   flex-shrink: 0;
 }
 .gizmo-img {
+  display: block; pointer-events: none;
   width: 100%; height: 100%;
   object-fit: contain;
   filter: drop-shadow(0 2px 8px rgba(0,0,0,0.5));
@@ -1003,7 +1000,7 @@ body {
 /* ── UNLOCK TOAST ── */
 .unlock-toast {
   position: fixed;
-  top: 70px; left: 50%;
+  top: calc(70px + var(--safe-t)); left: 50%;
   transform: translateX(-50%) translateY(-20px);
   background: linear-gradient(135deg, var(--card), var(--card2));
   border: 1px solid rgba(255,210,63,0.3);
@@ -1013,7 +1010,7 @@ body {
   font-size: 13px; font-weight: 800;
   opacity: 0; pointer-events: none;
   transition: opacity 0.35s var(--ease-pop), transform 0.35s var(--ease-pop);
-  z-index: 400; white-space: nowrap;
+  z-index: 400; max-width: calc(100vw - 24px);
   box-shadow: 0 8px 32px rgba(0,0,0,0.4);
 }
 .unlock-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
@@ -1031,7 +1028,7 @@ body {
   position: fixed; inset: 0; z-index: 250;
   display: flex; align-items: center; justify-content: center;
   background: rgba(8,8,15,0.88);
-  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
   opacity: 0; pointer-events: none;
   transition: opacity 0.3s;
 }
@@ -1086,12 +1083,14 @@ body {
   text-transform: uppercase;
   margin-bottom: 10px;
   outline: none;
+  -webkit-appearance: none; appearance: none;
   transition: border-color 0.2s;
 }
 .save-input::placeholder {
   font-family: 'Nunito', sans-serif;
   font-size: 12px; letter-spacing: 0;
   color: var(--muted); font-weight: 700;
+  text-transform: none;
 }
 .save-input:focus { border-color: rgba(255,210,63,0.4); }
 .save-btn-row { display: flex; gap: 8px; }
@@ -1104,7 +1103,8 @@ body {
 }
 .save-btn:active { transform: scale(0.97); }
 .save-btn.primary { background: linear-gradient(135deg, var(--spark), #FF3B6B); }
-.save-btn.secondary { background: rgba(255,255,255,0.08); color: var(--muted); }
+.save-btn.secondary { background: rgba(255,255,255,0.08); color: rgba(240,240,255,0.75); }
+.save-btn.destructive { background: linear-gradient(135deg, #AA0022, var(--danger)); }
 .save-btn:disabled { opacity: 0.4; cursor: default; }
 .save-status {
   font-size: 11px; font-weight: 800;
@@ -1113,52 +1113,12 @@ body {
 }
 .save-status.ok { color: var(--teal); }
 .save-status.err { color: var(--danger); }
-.cloud-pill {
-  border-radius: 99px; padding: 5px 10px;
-  font-size: 11px; font-weight: 900;
-  cursor: pointer; display: flex; align-items: center; gap: 4px;
-  background: rgba(77,159,255,0.12);
-  border: 1px solid rgba(77,159,255,0.25);
-  color: var(--blue);
-  transition: background 0.2s;
-}
-.cloud-pill:active { opacity: 0.7; }
-
-/* ── VOICE REPORT BUTTON ── */
-.report-btn {
-  position: absolute;
-  bottom: 74px; right: 14px;
-  width: 38px; height: 38px;
-  border-radius: 50%;
-  background: rgba(255,255,255,0.06);
-  border: 1px solid var(--border);
-  display: flex; align-items: center; justify-content: center;
-  font-size: 16px;
-  cursor: pointer;
-  z-index: 15;
-  transition: transform 0.2s var(--ease), background 0.2s var(--ease), border-color 0.2s var(--ease);
-  touch-action: none;
-  user-select: none;
-}
-.report-btn:hover { background: rgba(255,255,255,0.1); }
-.report-btn.recording {
-  background: rgba(255,34,68,0.2);
-  border-color: var(--danger);
-  animation: recordPulse 1s ease-in-out infinite;
-}
-@keyframes recordPulse {
-  0%,100% { box-shadow: 0 0 0 0 rgba(255,34,68,0.3); }
-  50% { box-shadow: 0 0 0 10px rgba(255,34,68,0); }
-}
-.report-btn.sending { opacity: 0.5; pointer-events: none; }
-.report-btn.done { background: rgba(0,229,176,0.15); border-color: var(--teal); }
-
-/* Report text fallback modal */
+/* ── REPORT MODAL ── */
 .report-overlay {
   position: fixed; inset: 0; z-index: 260;
   display: flex; align-items: center; justify-content: center;
   background: rgba(8,8,15,0.88);
-  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
   opacity: 0; pointer-events: none;
   transition: opacity 0.3s;
 }
@@ -1181,7 +1141,7 @@ body {
   width: 100%; height: 90px; padding: 10px 12px;
   background: var(--card2); border: 1px solid var(--border);
   border-radius: 12px; font-family: 'Nunito', sans-serif;
-  font-size: 13px; font-weight: 600; color: var(--text);
+  font-size: 16px; font-weight: 600; color: var(--text);
   resize: none; outline: none; margin-bottom: 10px;
 }
 .report-textarea:focus { border-color: rgba(255,210,63,0.3); }
@@ -1194,7 +1154,7 @@ body {
   .logo-word { font-size: 21px; }
   .logo-mark { width: 30px; height: 30px; }
   .stat-pill { font-size: 13px; padding: 7px 12px; min-height: 36px; }
-  .cloud-pill { font-size: 13px; padding: 7px 12px; min-height: 36px; }
+  .icon-btn { width: 38px; height: 38px; font-size: 18px; }
 
   /* Bottom nav */
   .bottom-nav-icon { font-size: 22px; }
@@ -1225,7 +1185,7 @@ body {
   /* Match game */
   .p-match-val { font-size: 24px; }
   .p-match-lbl { font-size: 11px; }
-  .p-match-question { font-size: 52px; }
+  .p-match-question { font-size: clamp(30px, 11vw, 52px); }
   .p-match-prompt { font-size: 14px; }
   .p-match-opt { padding: 16px; font-size: 17px; min-height: 48px; }
 
@@ -1250,19 +1210,20 @@ body {
   .el-name { font-size: 12px; max-width: 80px; }
 
   /* Tray */
-  .tray-grid { grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 8px; padding: 4px 14px 2px; }
-  .tray-item { width: 50px; height: 50px; }
-  .tray-symbol { font-size: 15px; }
-  .tray-symbol.sm { font-size: 11px; }
-  .tray-symbol.xs { font-size: 8px; }
-  .tray-sub { font-size: 9px; }
-  .tray-section-label { font-size: 11px; padding: 5px 14px 2px; }
-  .tray-section-label .lbl-ico { width: 14px; height: 14px; }
+  :root { --tile: 30px; --cell: 48px; }
+  .tray { max-height: 40vh; }
+  .tray-grid { gap: 7px 4px; }
+  .tray-symbol { font-size: 9.5px; }
+  /* full-width buckets pack far better than columns on a narrow screen */
+  .tray-buckets { grid-template-columns: 1fr; gap: 6px; padding: 5px 12px 2px; }
+  .tray-bucket-head { font-size: 10px; }
+  .tray-bucket-head .lbl-ico { width: 12px; height: 12px; }
   .tray-tip { font-size: 12px; padding: 4px 10px; }
 
   /* Canvas hint */
   .canvas-hint-title { font-size: 20px; }
-  .canvas-hint-text { font-size: 14px; }
+  .canvas-hint-text { font-size: 13px; }
+  .canvas-hint { width: 86%; }
 
   /* Discovery overlay */
   .disc-emoji { font-size: 72px; }
@@ -1274,14 +1235,7 @@ body {
   .disc-btn { font-size: 17px; padding: 16px; min-height: 52px; }
 
   /* Encyclopedia */
-  .encyclo-title { font-size: 24px; }
-  .encyclo-sub { font-size: 13px; }
-  .encyclo-close { width: 42px; height: 42px; font-size: 18px; }
-  .encyclo-grid { grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .encyclo-bubble { width: 46px; height: 46px; font-size: 14px; }
-  .encyclo-name { font-size: 10px; }
-  .encyclo-section-title { font-size: 12px; }
-  .encyclo-search { font-size: 15px; padding: 11px 14px 11px 38px; }
+  .encyclo-search { padding: 11px 14px 11px 38px; }
   .encyclo-filter-tab { font-size: 12px; padding: 7px 16px; }
 
   /* Cloud save modal */
@@ -1294,32 +1248,78 @@ body {
 
   /* Prof Gizmo */
   .gizmo { width: 68px; height: 68px; }
-  .gizmo-bubble { font-size: 11px; max-width: 180px; padding: 7px 10px; }
+  .gizmo-bubble { font-size: 12px; max-width: min(220px, 62vw); padding: 8px 11px; }
 
-  /* Trash & report buttons */
+  /* Trash button */
   .trash-btn { width: 56px; height: 56px; font-size: 24px; }
-  .report-btn { width: 44px; height: 44px; font-size: 18px; }
 }
 
 /* ── Very short phones (keyboard open or small devices) ── */
 @media (max-height: 700px) {
-  .tray { max-height: 32vh; }
-  .tray-grid { grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 5px; }
-  .tray-item { width: 38px; height: 38px; }
-  .tray-symbol { font-size: 11px; }
-  .tray-symbol.sm { font-size: 8px; }
-  .tray-symbol.xs { font-size: 6px; }
-  .tray-section-label { padding: 2px 12px 0; font-size: 8px; }
+  .canvas-hint-icon { display: none; }
+  .tray { max-height: 34vh; }
+  :root { --tile: 26px; --cell: 44px; }
+  .tray-grid { gap: 5px 3px; }
+  .tray-symbol { font-size: 8.5px; }
+  .tray-buckets { gap: 5px; padding: 3px 8px 2px; }
+  .tray-bucket { padding: 4px 5px 5px; }
   .el-bubble { min-width: 56px; height: 56px; padding: 0 6px; border-radius: 28px; }
   .el-symbol { font-size: 13px; }
   .el-name { font-size: 9px; max-width: 62px; }
   .gizmo { width: 52px; height: 52px; }
-  .gizmo-bubble { font-size: 8px; max-width: 140px; padding: 4px 7px; }
+  .gizmo-bubble { font-size: 11px; max-width: min(200px, 60vw); padding: 6px 9px; }
 }
 
 /* ── Icon sizing inside chrome that runs a small type scale ── */
-.stat-pill .ico, .cloud-pill .ico { width: 13px; height: 13px; }
+.stat-pill .ico { width: 13px; height: 13px; }
 .report-card-title .ico, .save-title .ico, .disc-fact-label .ico { width: 1em; height: 1em; }
+
+/* ── SETTINGS ── */
+.settings-scroll { padding: 20px 16px; overflow-y: auto; flex: 1; -webkit-overflow-scrolling: touch; }
+.settings-inner { max-width: 520px; margin: 0 auto; }
+.settings-title { font-family: 'Fredoka One', cursive; font-size: 22px; color: var(--gold); margin-bottom: 16px; }
+.set-row {
+  width: 100%; text-align: left;
+  background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+  padding: 14px 16px; margin-bottom: 10px; min-height: 60px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+button.set-row:active { background: var(--card2); }
+.set-row[hidden] { display: none; }
+a.set-row { color: inherit; text-decoration: none; }
+.set-name { font-size: 15px; font-weight: 800; }
+.set-desc { font-size: 12px; color: var(--muted); font-weight: 700; margin-top: 1px; }
+.set-chev { font-size: 16px; color: var(--muted); }
+.switch {
+  flex-shrink: 0; width: 46px; height: 28px; border-radius: 99px; position: relative;
+  background: rgba(255,255,255,0.12); transition: background 0.2s var(--ease);
+}
+.switch::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px;
+  border-radius: 50%; background: #fff; transition: transform 0.2s var(--ease);
+}
+[aria-checked="true"] .switch { background: var(--teal); }
+[aria-checked="true"] .switch::after { transform: translateX(18px); }
+.set-stats { display: flex; gap: 10px; margin-bottom: 10px; }
+.set-stat { flex: 1; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 12px 6px; text-align: center; }
+.set-stat-val { font-family: 'Fredoka One', cursive; font-size: 24px; }
+.set-stat-lbl { font-size: 10px; color: var(--muted); font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; }
+.set-reset { border-color: rgba(255,34,68,0.25); color: var(--danger); margin-top: 18px; }
+.set-about { text-align: center; margin-top: 20px; font-size: 11px; color: var(--muted); font-weight: 700; line-height: 1.7; }
+.set-about a { color: var(--blue); text-decoration: none; }
+
+/* In-app confirm — replaces the browser's own confirm() box */
+.confirm-overlay { z-index: 280; }
+.confirm-body { font-size: 13px; font-weight: 700; line-height: 1.55; color: rgba(240,240,255,0.8); margin: 6px 0 18px; }
+
+.p-empty { text-align: center; padding: 40px 20px; color: var(--muted); font-weight: 800; font-size: 14px; line-height: 1.6; }
+
+/* ── Narrow phones ── */
+@media (max-width: 359px) {
+  .logo-word { font-size: 18px; letter-spacing: 1px; }
+  .stat-pill { padding: 7px 9px; }
+  .stats-row { gap: 6px; }
+}
 
 /* ── Reduced motion [ticket-1291]: keep the feedback, drop the loops ── */
 @media (prefers-reduced-motion: reduce) {
@@ -1334,7 +1334,7 @@ body {
 </head>
 <body>
 <div class="app">
-  <div class="header">
+  <header class="header">
     <div class="logo">
       <svg class="logo-mark" viewBox="0 0 64 64" role="img" aria-label="Eureka">
         <defs>
@@ -1366,33 +1366,30 @@ body {
       <div class="header-tagline">Artificer Studios · Science Games</div>
     </div>
     <div class="stats-row">
-      <div class="stat-pill gold" id="discPill" onclick="switchMode('encyclo')"><i data-ico="microscope"></i> <span id="discCount">0</span></div>
-      <div class="stat-pill danger" id="dangerPill" onclick="switchMode('encyclo')"><i data-ico="skull"></i> <span id="dangerCount">0</span></div>
-      <div class="cloud-pill" onclick="showSaveModal()"><i data-ico="cloud"></i> Sync</div>
-      <div class="cloud-pill" id="musicToggle" onclick="toggleMusic()" style="cursor:pointer"><i data-ico="soundoff"></i></div>
+      <button class="stat-pill gold" id="discPill" onclick="openEncyclo('all')" aria-label="Discoveries — open the encyclopedia"><i data-ico="microscope"></i> <span id="discCount">0</span></button>
+      <button class="stat-pill danger" id="dangerPill" onclick="openEncyclo('danger')" aria-label="Danger Zone discoveries"><i data-ico="skull"></i> <span id="dangerCount">0</span></button>
+      <button class="icon-btn" id="musicToggle" onclick="toggleMusic()" aria-label="Music" aria-pressed="false"><i data-ico="soundoff"></i></button>
     </div>
-  </div>
+  </header>
 
-  <div class="mode-area">
+  <main class="mode-area">
   <!-- ═══ LAB MODE ═══ -->
   <div class="mode-container active" id="mode-lab">
   <div class="lab-canvas" id="labCanvas">
     <div class="canvas-hint" id="canvasHint">
       <span class="canvas-hint-icon"><i data-ico="retort"></i></span>
       <div class="canvas-hint-title">Welcome to the Lab</div>
-      <div class="canvas-hint-text">Tap an element below to place it<br>Drag two elements together to combine<br>Some combinations might surprise you...</div>
+      <div class="canvas-hint-text">Tap an element to drop it in<br>Drag one onto another to combine<br>Some results might surprise you...</div>
     </div>
-    <div class="trash-btn" id="trashBtn" onclick="clearCanvas()"><i data-ico="trash"></i></div>
-    <div class="report-btn" id="reportBtn" title="Hold to report a bug or idea"><i data-ico="bug"></i></div>
+    <button class="trash-btn" id="trashBtn" onclick="clearCanvas()" aria-label="Clear the lab bench"><i data-ico="trash"></i></button>
 
-    <!-- PROF GIZMO -->
+    <!-- Dr. Rocket: tap for a hint -->
     <div class="gizmo-wrap" id="gizmoWrap">
-      <div class="gizmo idle" id="gizmo">
-        <img class="gizmo-img" id="gizmoImg" src="/images/dr-rocket.png" alt="Dr. Rocket">
-      </div>
-      <div class="gizmo-bubble" id="gizmoBubble">Combine two elements to get started!</div>
+      <button class="gizmo idle" id="gizmo" aria-label="Dr. Rocket — tap for a hint">
+        <img class="gizmo-img" src="/images/dr-rocket.png" alt="" draggable="false">
+      </button>
+      <div class="gizmo-bubble" id="gizmoBubble" aria-live="polite"></div>
     </div>
-
   </div>
 
   <div class="tray" id="tray">
@@ -1402,185 +1399,181 @@ body {
 
   <!-- ═══ PERIODIC MODE ═══ -->
   <div class="mode-container" id="mode-periodic">
-    <div class="p-tab-bar">
-      <div class="p-tab active" id="p-tab-learn" onclick="pSwitchTab('learn')"><i data-ico="book"></i> Learn</div>
-      <div class="p-tab" id="p-tab-match" onclick="pSwitchTab('match')"><i data-ico="target"></i> Match</div>
-      <div class="p-tab" id="p-tab-hunt" onclick="pSwitchTab('hunt')"><i data-ico="search"></i> Hunt</div>
-      <div class="p-tab" id="p-tab-table" onclick="pSwitchTab('table')"><i data-ico="atom"></i> Table</div>
+    <div class="p-tab-bar" role="tablist">
+      <button class="p-tab active" id="p-tab-learn" role="tab" onclick="pSwitchTab('learn')"><i data-ico="book"></i> Learn</button>
+      <button class="p-tab" id="p-tab-match" role="tab" onclick="pSwitchTab('match')"><i data-ico="target"></i> Match</button>
+      <button class="p-tab" id="p-tab-hunt" role="tab" onclick="pSwitchTab('hunt')"><i data-ico="search"></i> Hunt</button>
     </div>
     <div class="p-main">
       <div class="p-screen active" id="p-screen-learn"></div>
       <div class="p-screen" id="p-screen-match"></div>
       <div class="p-screen" id="p-screen-hunt"></div>
-      <div class="p-screen" id="p-screen-table"></div>
     </div>
   </div><!-- /mode-periodic -->
 
   <!-- ═══ ENCYCLOPEDIA MODE ═══ -->
   <div class="mode-container" id="mode-encyclo">
-    <div style="padding:10px 14px 4px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0">
-      <div>
-        <div style="font-family:'Fredoka One',cursive;font-size:18px;color:var(--gold)"><i data-ico="microscope"></i> Encyclopedia</div>
-        <div style="font-size:10px;color:var(--muted);font-weight:700" id="ptDiscCount">0 / 75 discovered</div>
-      </div>
-      <div style="font-size:9px;color:var(--muted);font-weight:800">Tap to learn more</div>
+    <div class="encyclo-top">
+      <div class="encyclo-heading"><i data-ico="microscope"></i> Encyclopedia</div>
+      <div class="encyclo-progress-count" id="encycloProgCount">0 / 0</div>
     </div>
-    <div class="p-cat-legend" id="ptLegend" style="padding:0 14px 6px"></div>
+    <div class="encyclo-progress">
+      <div class="encyclo-progress-track">
+        <div class="encyclo-progress-fill" id="encycloProgFill" style="width:0%"></div>
+      </div>
+    </div>
     <div class="encyclo-filter-bar">
       <div class="encyclo-search-wrap">
         <span class="encyclo-search-icon"><i data-ico="search"></i></span>
-        <input type="text" class="encyclo-search" id="encycloSearch" placeholder="Search discoveries..." autocomplete="off" autocorrect="off" spellcheck="false">
-        <button class="encyclo-search-clear" id="encycloSearchClear" onclick="clearEncycloSearch()">✕</button>
+        <input type="search" class="encyclo-search" id="encycloSearch" placeholder="Search your discoveries" aria-label="Search your discoveries" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+        <button class="encyclo-search-clear" id="encycloSearchClear" onclick="clearEncycloSearch()" aria-label="Clear search">✕</button>
       </div>
       <div class="encyclo-filter-tabs" id="encycloFilterTabs">
-        <div class="encyclo-filter-tab active" data-filter="all" onclick="setEncycloFilter('all')">All</div>
-        <div class="encyclo-filter-tab" data-filter="atom" onclick="setEncycloFilter('atom')">Elements</div>
-        <div class="encyclo-filter-tab" data-filter="molecule" onclick="setEncycloFilter('molecule')">Molecules</div>
-        <div class="encyclo-filter-tab" data-filter="compound" onclick="setEncycloFilter('compound')">Compounds</div>
-        <div class="encyclo-filter-tab" data-filter="danger" onclick="setEncycloFilter('danger')">Danger</div>
+        <button class="encyclo-filter-tab active" data-filter="all" onclick="setEncycloFilter('all')">All</button>
+        <button class="encyclo-filter-tab" data-filter="atom" onclick="setEncycloFilter('atom')">Elements</button>
+        <button class="encyclo-filter-tab" data-filter="molecule" onclick="setEncycloFilter('molecule')">Molecules</button>
+        <button class="encyclo-filter-tab" data-filter="compound" onclick="setEncycloFilter('compound')">Compounds</button>
+        <button class="encyclo-filter-tab" data-filter="danger" onclick="setEncycloFilter('danger')">Danger</button>
       </div>
     </div>
-    <div style="flex:1;overflow-y:auto;padding:0 8px 14px" id="encycloScrollArea">
+    <div class="encyclo-scroll" id="encycloScrollArea">
+      <div class="disc-section-title" id="ptHeading"></div>
       <div class="pt-grid" id="ptMainGrid"></div>
+      <div class="p-cat-legend" id="ptLegend"></div>
       <div id="ptDiscoveries"></div>
     </div>
   </div><!-- /mode-encyclo -->
 
   <!-- ═══ SETTINGS MODE ═══ -->
   <div class="mode-container" id="mode-settings">
-    <div style="padding:20px 16px;overflow-y:auto;flex:1">
-      <div style="font-family:'Fredoka One',cursive;font-size:22px;color:var(--gold);margin-bottom:4px"><i data-ico="gear"></i> Settings</div>
-      <div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:20px">Eureka! · Artificer Studios</div>
+    <div class="settings-scroll"><div class="settings-inner">
+      <div class="settings-title"><i data-ico="gear"></i> Settings</div>
 
-      <!-- Music -->
-      <div style="background:var(--card);border-radius:16px;padding:14px 16px;border:1px solid var(--border);margin-bottom:10px;display:flex;align-items:center;justify-content:space-between">
-        <div>
-          <div style="font-size:14px;font-weight:800">Background Music</div>
-          <div style="font-size:11px;color:var(--muted);font-weight:700">Lab ambience loop</div>
-        </div>
-        <div style="cursor:pointer;font-size:24px" id="settingsMusicBtn" onclick="toggleMusic()"><i data-ico="soundoff"></i></div>
+      <div class="set-stats">
+        <div class="set-stat"><div class="set-stat-val" style="color:var(--gold)" id="settingsDiscTotal">0</div><div class="set-stat-lbl">Discoveries</div></div>
+        <div class="set-stat"><div class="set-stat-val" style="color:var(--teal)" id="settingsAtomCount">0</div><div class="set-stat-lbl">Elements</div></div>
+        <div class="set-stat"><div class="set-stat-val" style="color:var(--spark)" id="settingsPeriodicScore">0</div><div class="set-stat-lbl">Quiz score</div></div>
       </div>
 
-      <!-- Cloud Save -->
-      <div style="background:var(--card);border-radius:16px;padding:14px 16px;border:1px solid var(--border);margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;cursor:pointer" onclick="showSaveModal()">
-        <div>
-          <div style="font-size:14px;font-weight:800"><i data-ico="cloud"></i> Cloud Sync</div>
-          <div style="font-size:11px;color:var(--muted);font-weight:700">Save or load progress across devices</div>
-        </div>
-        <div style="font-size:16px;color:var(--muted)">→</div>
-      </div>
+      <button class="set-row" id="setMusic" role="switch" aria-checked="false" onclick="toggleMusic()">
+        <span><span class="set-name">Music</span><br><span class="set-desc">Lab ambience loop</span></span>
+        <span class="switch"></span>
+      </button>
+      <button class="set-row" id="setSfx" role="switch" aria-checked="true" onclick="toggleSfx()">
+        <span><span class="set-name">Sound effects</span><br><span class="set-desc">Pops, fizzes and fanfares</span></span>
+        <span class="switch"></span>
+      </button>
+      <button class="set-row" id="setSync" onclick="showSaveModal()" hidden>
+        <span><span class="set-name"><i data-ico="cloud"></i> Cloud Sync</span><br><span class="set-desc">Back up your progress or move it to another device</span></span>
+        <span class="set-chev">→</span>
+      </button>
+      <button class="set-row" id="setReport" onclick="showReport()" hidden>
+        <span><span class="set-name"><i data-ico="bug"></i> Report a bug or idea</span><br><span class="set-desc">Tell us what broke or what you'd love to see</span></span>
+        <span class="set-chev">→</span>
+      </button>
+      <a class="set-row" href="/privacy.html">
+        <span><span class="set-name">Privacy Policy</span><br><span class="set-desc">No ads, no tracking, no account</span></span>
+        <span class="set-chev">→</span>
+      </a>
+      <button class="set-row set-reset" onclick="confirmReset()">
+        <span><span class="set-name">Reset all progress</span><br><span class="set-desc">Erases every discovery on this device</span></span>
+      </button>
 
-      <!-- Stats -->
-      <div style="background:var(--card);border-radius:16px;padding:14px 16px;border:1px solid var(--border);margin-bottom:10px">
-        <div style="font-size:14px;font-weight:800;margin-bottom:10px"><i data-ico="chart"></i> Stats</div>
-        <div style="display:flex;flex-wrap:wrap;gap:10px">
-          <div style="flex:1;min-width:120px;background:var(--card2);border-radius:10px;padding:10px;text-align:center">
-            <div style="font-family:'Fredoka One',cursive;font-size:24px;color:var(--gold)" id="settingsDiscTotal">0</div>
-            <div style="font-size:10px;color:var(--muted);font-weight:800">Total Discoveries</div>
-          </div>
-          <div style="flex:1;min-width:120px;background:var(--card2);border-radius:10px;padding:10px;text-align:center">
-            <div style="font-family:'Fredoka One',cursive;font-size:24px;color:var(--teal)" id="settingsAtomCount">0</div>
-            <div style="font-size:10px;color:var(--muted);font-weight:800">Atoms Unlocked</div>
-          </div>
-          <div style="flex:1;min-width:120px;background:var(--card2);border-radius:10px;padding:10px;text-align:center">
-            <div style="font-family:'Fredoka One',cursive;font-size:24px;color:var(--spark)" id="settingsPeriodicScore">0</div>
-            <div style="font-size:10px;color:var(--muted);font-weight:800">Periodic Score</div>
-          </div>
-        </div>
+      <div class="set-about">
+        Eureka! Chemistry<br>
+        &copy; 2026 Artificer Studios<br>
+        Version <span id="appVersion">1.0.0</span>
       </div>
-
-      <!-- Reset -->
-      <div style="background:var(--card);border-radius:16px;padding:14px 16px;border:1px solid rgba(255,34,68,0.2);margin-bottom:10px">
-        <div style="font-size:14px;font-weight:800;color:var(--danger);margin-bottom:6px"><i data-ico="skull"></i> Danger Zone</div>
-        <div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:10px">This cannot be undone.</div>
-        <button onclick="confirmReset()" style="background:rgba(255,34,68,0.15);border:1px solid rgba(255,34,68,0.3);border-radius:10px;padding:10px 16px;font-family:'Nunito',sans-serif;font-size:13px;font-weight:900;color:var(--danger);cursor:pointer;width:100%">Reset All Progress</button>
-      </div>
-
-      <!-- About -->
-      <div style="text-align:center;margin-top:20px;font-size:10px;color:var(--muted);font-weight:700;line-height:1.6">
-        EUREKA! Science Games<br>
-        Artificer Studios &copy; 2026<br>
-        v2.0 — Lab + Periodic
-      </div>
-    </div>
+    </div></div>
   </div><!-- /mode-settings -->
 
-  </div><!-- /mode-area -->
+  </main><!-- /mode-area -->
 
   <!-- BOTTOM NAV -->
-  <div class="bottom-nav">
-    <div class="bottom-nav-item active" id="nav-lab" onclick="switchMode('lab')">
+  <nav class="bottom-nav">
+    <button class="bottom-nav-item active" id="nav-lab" onclick="switchMode('lab')">
       <span class="bottom-nav-icon"><i data-ico="retort"></i></span>
       <span class="bottom-nav-label">Lab</span>
-    </div>
-    <div class="bottom-nav-item" id="nav-periodic" onclick="switchMode('periodic')">
+    </button>
+    <button class="bottom-nav-item" id="nav-periodic" onclick="switchMode('periodic')">
       <span class="bottom-nav-icon"><i data-ico="atom"></i></span>
       <span class="bottom-nav-label">Periodic</span>
-    </div>
-    <div class="bottom-nav-item" id="nav-encyclo" onclick="switchMode('encyclo')">
+    </button>
+    <button class="bottom-nav-item" id="nav-encyclo" onclick="switchMode('encyclo')">
       <span class="bottom-nav-icon"><i data-ico="microscope"></i></span>
       <span class="bottom-nav-label">Encyclopedia</span>
-    </div>
-    <div class="bottom-nav-item" id="nav-settings" onclick="switchMode('settings')">
+    </button>
+    <button class="bottom-nav-item" id="nav-settings" onclick="switchMode('settings')">
       <span class="bottom-nav-icon"><i data-ico="gear"></i></span>
       <span class="bottom-nav-label">Settings</span>
-    </div>
-  </div>
+    </button>
+  </nav>
 </div>
 
-<!-- DISCOVERY -->
-<div class="discovery-overlay" id="discoveryOverlay">
-  <div class="discovery-card" id="discoveryCard">
-    <div class="disc-category" id="discCategory"><i data-ico="sparkle"></i> New Discovery!</div>
-    <span class="disc-emoji" id="discEmoji"><i data-ico="droplet"></i></span>
-    <div class="disc-formula" id="discFormula">H₂O</div>
-    <div class="disc-name" id="discName">Water</div>
-    <div class="disc-reaction" id="discReaction">H + H + O → H₂O</div>
+<!-- DISCOVERY / DETAIL CARD -->
+<div class="discovery-overlay" id="discoveryOverlay" onclick="if(event.target===this)closeDiscovery(true)">
+  <div class="discovery-card" id="discoveryCard" role="dialog" aria-modal="true" aria-labelledby="discName">
+    <div class="disc-category" id="discCategory"></div>
+    <span class="disc-emoji" id="discEmoji"></span>
+    <div class="disc-formula" id="discFormula"></div>
+    <div class="disc-name" id="discName"></div>
+    <div class="disc-reaction" id="discReaction"></div>
     <div class="disc-fact-box" id="discFactBox">
-      <div class="disc-fact-label" id="discFactLabel"><i data-ico="brain"></i> Science Fact</div>
-      <div class="disc-fact-text" id="discFact">Amazing!</div>
+      <div class="disc-fact-label" id="discFactLabel"></div>
+      <div class="disc-fact-text" id="discFact"></div>
     </div>
-    <button class="disc-btn" id="discBtn" onclick="closeDiscovery()">Add to Lab</button>
+    <button class="disc-btn" id="discBtn" onclick="closeDiscovery()">Keep exploring</button>
   </div>
 </div>
 
-
-<!-- REPORT FALLBACK MODAL -->
+<!-- REPORT -->
 <div class="report-overlay" id="reportOverlay" onclick="if(event.target===this)hideReport()">
-  <div class="report-card">
-    <div class="report-card-title"><i data-ico="bug"></i> Report</div>
-    <div class="report-card-sub">Bug or feature idea? Type it here.</div>
-    <textarea class="report-textarea" id="reportText" placeholder="e.g. Na and Cl aren't combining..."></textarea>
+  <div class="report-card" role="dialog" aria-modal="true" aria-labelledby="reportTitle">
+    <div class="report-card-title" id="reportTitle"><i data-ico="bug"></i> Report</div>
+    <div class="report-card-sub">Found a bug or have an idea? Tell us.</div>
+    <textarea class="report-textarea" id="reportText" maxlength="1000" placeholder="e.g. Na and Cl aren't combining..." aria-label="Your report"></textarea>
     <div class="save-btn-row">
-      <button class="save-btn primary" onclick="submitTextReport()">Send</button>
       <button class="save-btn secondary" onclick="hideReport()">Cancel</button>
+      <button class="save-btn primary" id="reportSend" onclick="submitTextReport()">Send</button>
     </div>
-    <div class="save-status" id="reportStatus"></div>
+    <div class="save-status" id="reportStatus" aria-live="polite"></div>
   </div>
 </div>
 
 <!-- CLOUD SAVE -->
 <div class="save-overlay" id="saveOverlay" onclick="if(event.target===this)hideSaveModal()">
-  <div class="save-card">
-    <div class="save-title"><i data-ico="cloud"></i> Cloud Sync</div>
-    <div class="save-sub">Save your progress or load it on another device</div>
+  <div class="save-card" role="dialog" aria-modal="true" aria-labelledby="saveTitle">
+    <div class="save-title" id="saveTitle"><i data-ico="cloud"></i> Cloud Sync</div>
+    <div class="save-sub">Back up your progress, or bring it over from another device</div>
     <div class="save-code-display" id="saveCodeDisplay">—</div>
     <div class="save-code-hint" id="saveCodeHint">Your save code appears here</div>
     <div class="save-btn-row" style="margin-bottom:0">
-      <button class="save-btn primary" onclick="cloudSave()">Save Progress</button>
+      <button class="save-btn primary" id="saveBtn" onclick="cloudSave()">Save progress</button>
     </div>
     <div class="save-divider"></div>
-    <input class="save-input" id="loadCodeInput" type="text" maxlength="8" placeholder="Enter a save code to load">
+    <input class="save-input" id="loadCodeInput" type="text" maxlength="8" placeholder="Have a code? Enter it here" aria-label="Save code" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
     <div class="save-btn-row">
-      <button class="save-btn primary" onclick="cloudLoad()">Load</button>
       <button class="save-btn secondary" onclick="hideSaveModal()">Close</button>
+      <button class="save-btn primary" id="loadBtn" onclick="cloudLoad()">Load</button>
     </div>
-    <div class="save-status" id="saveStatus"></div>
+    <div class="save-status" id="saveStatus" aria-live="polite"></div>
+  </div>
+</div>
+
+<!-- CONFIRM -->
+<div class="save-overlay confirm-overlay" id="confirmOverlay">
+  <div class="save-card" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmBody">
+    <div class="save-title" id="confirmTitle"></div>
+    <div class="confirm-body" id="confirmBody"></div>
+    <div class="save-btn-row">
+      <button class="save-btn secondary" id="confirmCancel">Cancel</button>
+      <button class="save-btn primary" id="confirmOk">OK</button>
+    </div>
   </div>
 </div>
 
 <!-- UNLOCK TOAST -->
-<div class="unlock-toast" id="unlockToast">
+<div class="unlock-toast" id="unlockToast" role="status">
   <div class="unlock-toast-bubble" id="unlockBubble"></div>
   <div>
     <div class="unlock-toast-text" id="unlockText">Unlocked!</div>
@@ -1592,18 +1585,80 @@ body {
 <script src="/data.js"></script>
 <script>
 // ═══════════════════════════════════════════════════════
-// SERVICE WORKER
+// PLATFORM
 // ═══════════════════════════════════════════════════════
-if ('serviceWorker' in navigator) {
+const APP_VERSION = '1.0.0';
+
+// Inside the store builds the page is served from the device, so there is no
+// same-origin server. Online features (cloud sync, bug reports) need the
+// production origin baked in at build time; without it they stay hidden and
+// the game is fully playable offline.
+const IS_NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+const API_BASE = ((document.querySelector('meta[name="eureka-api"]') || {}).content || '').trim().replace(/\/+$/, '');
+const ONLINE = !IS_NATIVE || !!API_BASE;
+const api = path => (IS_NATIVE ? API_BASE : '') + path;
+
+// localStorage throws in some private modes and when storage is full.
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+};
+
+const $ = id => document.getElementById(id);
+const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const isDangerEl = el => !!el && (el.danger || el.tier === 'danger');
+
+// ═══════════════════════════════════════════════════════
+// BACK NAVIGATION
+// Everything that opens (a dialog, a mode other than the Lab) pushes a history
+// entry, so the Android back button, a browser back swipe and Escape all close
+// the top-most thing instead of leaving the app.
+// ═══════════════════════════════════════════════════════
+const backStack = [];
+let swallowPop = 0;
+
+function pushBack(closer) {
+  backStack.push(closer);
+  try { history.pushState({ eureka: backStack.length }, ''); } catch (e) {}
+}
+// Call after closing something from the UI, to drop its history entry.
+function popBack(closer) {
+  const i = backStack.lastIndexOf(closer);
+  if (i < 0) return;
+  backStack.splice(i, 1);
+  swallowPop++;
+  try { history.back(); } catch (e) { swallowPop--; }
+}
+// Android hardware back (store build): close the top thing, or leave the app from the Lab.
+if (IS_NATIVE && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
+  const App = window.Capacitor.Plugins.App;
+  App.addListener('backButton', () => {
+    if (backStack.length) history.back(); else App.minimizeApp();
+  });
+}
+window.addEventListener('popstate', () => {
+  if (swallowPop > 0) { swallowPop--; return; }
+  const closer = backStack.pop();
+  if (closer) closer();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && backStack.length) history.back();
+});
+
+// ═══════════════════════════════════════════════════════
+// SERVICE WORKER + PUSH (web only — neither exists inside the native shells)
+// ═══════════════════════════════════════════════════════
+if (!IS_NATIVE && 'serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 
-// ═══════════════════════════════════════════════════════
-// PUSH NOTIFICATIONS [ticket-644]
-// Ping on launch + offer subscription after first discovery.
-// Permission request is deferred so it doesn't fire on first paint.
-// ═══════════════════════════════════════════════════════
-window.eurekaPush = (function() {
+// [ticket-644] Ping on launch + offer subscription after the first discovery.
+const eurekaPush = (function() {
+  const supported = !IS_NATIVE && 'serviceWorker' in navigator && 'PushManager' in window && typeof Notification !== 'undefined';
+  const noop = { ping() {}, subscribe() { return Promise.resolve(false); }, maybePromptAfterDiscovery() {} };
+  if (!supported) return noop;
+
   function urlBase64ToUint8Array(base64String) {
     const padding = '='.repeat((4 - base64String.length % 4) % 4);
     const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -1613,9 +1668,8 @@ window.eurekaPush = (function() {
     return arr;
   }
 
-  function getCode() { try { return window.currentSaveCode || localStorage.getItem('eureka_save_code') || null; } catch (e) { return null; } }
+  const getCode = () => store.get('eureka_save_code');
 
-  // Bump last_opened_at on every launch
   function ping() {
     const code = getCode();
     if (!code) return;
@@ -1626,7 +1680,6 @@ window.eurekaPush = (function() {
   }
 
   async function subscribe() {
-    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return false;
     const code = getCode();
     if (!code) return false;
     try {
@@ -1645,93 +1698,82 @@ window.eurekaPush = (function() {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code, subscription: sub.toJSON() })
       });
-      try { localStorage.setItem('eureka_push_subscribed', '1'); } catch (e) {}
+      store.set('eureka_push_subscribed', '1');
       return true;
     } catch (e) {
-      console.warn('[push] subscribe failed:', e.message);
       return false;
     }
   }
 
-  // Show our own gentle prompt before triggering the browser permission dialog
+  // Ask in our own words first, and only once, and only if there is a save
+  // code to attach the subscription to.
   function maybePromptAfterDiscovery() {
-    try {
-      if (localStorage.getItem('eureka_push_asked')) return;
-      if (Notification.permission !== 'default') return;
-      localStorage.setItem('eureka_push_asked', '1');
-    } catch (e) { return; }
-
+    if (store.get('eureka_push_asked') || Notification.permission !== 'default' || !getCode()) return;
+    store.set('eureka_push_asked', '1');
     setTimeout(async () => {
-      // Lightweight inline confirm — won't render if container missing
-      const ok = window.confirm(
-        "Want Dr. Rocket to ping you when there's something new to discover? You can opt out anytime."
-      );
+      const ok = await askConfirm({
+        title: 'Stay in the loop?',
+        body: "Want Dr. Rocket to let you know when there's something new to discover? You can turn this off anytime.",
+        ok: 'Yes please', cancel: 'No thanks',
+      });
       if (!ok) return;
-      const granted = await Notification.requestPermission();
-      if (granted === 'granted') subscribe();
-    }, 1500);
+      try { if (await Notification.requestPermission() === 'granted') subscribe(); } catch (e) {}
+    }, 4000);
   }
 
-  // Ping on load + when tab becomes visible
-  window.addEventListener('load', ping);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) ping(); });
-
-  // Re-subscribe silently on launch if previously granted (handles new save codes / cleared subs)
   window.addEventListener('load', () => {
-    try {
-      if (Notification && Notification.permission === 'granted' && getCode()) subscribe();
-    } catch (e) {}
+    ping();
+    if (Notification.permission === 'granted' && getCode()) subscribe();
   });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) ping(); });
 
   return { ping, subscribe, maybePromptAfterDiscovery };
 })();
 
 // ═══════════════════════════════════════════════════════
-// SOUND ENGINE — Web Audio API synthesis
+// SOUND — Web Audio synthesis for effects, one looping track for music
 // ═══════════════════════════════════════════════════════
 const AudioCtx = window.AudioContext || window.webkitAudioContext;
 let audioCtx = null;
-function getAudio() {
-  if (!audioCtx) audioCtx = new AudioCtx();
-  return audioCtx;
-}
+let sfxOn = store.get('eureka_sfx') !== 'off';
+let musicOn = store.get('eureka_music') !== 'off';
 
 function playTone(freq, type, duration, volume, delay) {
-  const ctx = getAudio();
-  const t = ctx.currentTime + (delay || 0);
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = type || 'sine';
-  osc.frequency.setValueAtTime(freq, t);
-  gain.gain.setValueAtTime(volume || 0.15, t);
-  gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(t);
-  osc.stop(t + duration);
+  if (!sfxOn || !AudioCtx) return;
+  try {
+    if (!audioCtx) audioCtx = new AudioCtx();
+    if (audioCtx.state !== 'running') audioCtx.resume().catch(() => {});
+    const t = audioCtx.currentTime + (delay || 0);
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(volume || 0.15, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + duration);
+  } catch (e) {}
 }
 
 const SFX = {
   pop() {
-    // Soft pop — placing element from tray
     playTone(600, 'sine', 0.08, 0.12);
     playTone(900, 'sine', 0.06, 0.06, 0.02);
   },
   merge() {
-    // Bubbly fuse sound
     playTone(300, 'sine', 0.1, 0.12);
     playTone(500, 'sine', 0.1, 0.1, 0.05);
     playTone(800, 'triangle', 0.15, 0.08, 0.1);
   },
   discover() {
-    // Ascending sparkle chime
     [523, 659, 784, 1047].forEach((f, i) => {
       playTone(f, 'sine', 0.25, 0.12, i * 0.08);
       playTone(f * 1.5, 'sine', 0.15, 0.04, i * 0.08 + 0.02);
     });
   },
   discoverMega() {
-    // Big triumphant chord
     [523, 659, 784, 1047, 1319].forEach((f, i) => {
       playTone(f, 'sine', 0.5, 0.1, i * 0.07);
       playTone(f * 1.5, 'triangle', 0.3, 0.04, i * 0.07 + 0.02);
@@ -1739,26 +1781,22 @@ const SFX = {
     playTone(1568, 'sine', 0.6, 0.08, 0.4);
   },
   danger() {
-    // Ominous low rumble + dissonant hit
     playTone(80, 'sawtooth', 0.4, 0.1);
     playTone(120, 'square', 0.3, 0.06, 0.05);
     playTone(180, 'sawtooth', 0.2, 0.05, 0.1);
     playTone(90, 'sine', 0.5, 0.08, 0.15);
   },
   dangerPanic() {
-    // Alarm-like ascending panic
     [150, 200, 250, 300, 350].forEach((f, i) => {
       playTone(f, 'sawtooth', 0.15, 0.08, i * 0.06);
     });
     playTone(100, 'square', 0.5, 0.1, 0.35);
   },
   noReaction() {
-    // Dull thud
     playTone(150, 'sine', 0.12, 0.1);
     playTone(100, 'sine', 0.08, 0.06, 0.03);
   },
   unlock() {
-    // Sparkly ascending twinkle
     [880, 1109, 1319, 1760].forEach((f, i) => {
       playTone(f, 'sine', 0.2, 0.08, i * 0.1);
       playTone(f * 2, 'sine', 0.1, 0.03, i * 0.1 + 0.03);
@@ -1766,84 +1804,96 @@ const SFX = {
   },
 };
 
-// ═══════════════════════════════════════════════════════
-// BACKGROUND MUSIC
-// ═══════════════════════════════════════════════════════
-const bgMusic = new Audio('/music/eureka-loop.mp3');
+// The track is several MB — don't fetch it until it is actually going to play.
+const bgMusic = new Audio();
+bgMusic.preload = 'none';
 bgMusic.loop = true;
 bgMusic.volume = 0.18;
-let musicPlaying = false;
+bgMusic.src = '/music/eureka-loop.mp3';
+
+function playMusic() {
+  if (musicOn && bgMusic.paused && !document.hidden) bgMusic.play().catch(() => {});
+}
+
+function syncSoundUI() {
+  const btn = $('musicToggle');
+  btn.innerHTML = icon(musicOn ? 'soundon' : 'soundoff');
+  btn.setAttribute('aria-pressed', String(musicOn));
+  $('setMusic').setAttribute('aria-checked', String(musicOn));
+  $('setSfx').setAttribute('aria-checked', String(sfxOn));
+}
 
 function toggleMusic() {
-  const btn = document.getElementById('musicToggle');
-  const settingsBtn = document.getElementById('settingsMusicBtn');
-  if (musicPlaying) {
-    bgMusic.pause();
-    musicPlaying = false;
-    btn.innerHTML = icon('soundoff');
-    if (settingsBtn) settingsBtn.innerHTML = icon('soundoff');
-    localStorage.setItem('eureka_music', 'off');
-  } else {
-    bgMusic.play().catch(() => {});
-    musicPlaying = true;
-    btn.innerHTML = icon('soundon');
-    if (settingsBtn) settingsBtn.innerHTML = icon('soundon');
-    localStorage.setItem('eureka_music', 'on');
-  }
+  musicOn = !musicOn;
+  store.set('eureka_music', musicOn ? 'on' : 'off');
+  if (musicOn) playMusic(); else bgMusic.pause();
+  syncSoundUI();
 }
 
-// Music on by default — start on first user interaction (browser autoplay policy)
-if (localStorage.getItem('eureka_music') !== 'off') {
-  document.addEventListener('click', function startMusic() {
-    bgMusic.play().then(() => {
-      musicPlaying = true;
-      document.getElementById('musicToggle').innerHTML = icon('soundon');
-    }).catch(() => {});
-    document.removeEventListener('click', startMusic);
-  }, { once: true });
+function toggleSfx() {
+  sfxOn = !sfxOn;
+  store.set('eureka_sfx', sfxOn ? 'on' : 'off');
+  syncSoundUI();
+  SFX.pop();
 }
+
+// Browsers only allow audio after a gesture; these also bring the music back
+// after an interruption such as a phone call.
+document.addEventListener('click', playMusic);
+document.addEventListener('touchend', playMusic);
+
+// Never keep playing once the app is in the background.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    bgMusic.pause();
+    if (audioCtx && audioCtx.state === 'running') audioCtx.suspend().catch(() => {});
+  } else {
+    if (musicOn && bgMusic.currentTime > 0) playMusic();
+  }
+});
 
 // ═══════════════════════════════════════════════════════
 // STATE
 // ═══════════════════════════════════════════════════════
-
 let discovered = new Set(STARTER_ATOMS);
 let canvasEls = [];
 let nextId = 0;
-let dragging = null, dragOffX = 0, dragOffY = 0;
+let lastDiscoveryTime = Date.now();
+
+// Unlock rules are re-applied on every load so nothing is ever stranded by an
+// interrupted session or a save from an older version.
+function applyUnlockRules() {
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const [trigger, atoms] of Object.entries(ATOM_UNLOCKS)) {
+      if (!discovered.has(trigger)) continue;
+      for (const a of atoms) if (E[a] && !discovered.has(a)) { discovered.add(a); changed = true; }
+    }
+  }
+}
 
 function loadState() {
   try {
-    const s = localStorage.getItem('eureka_v2');
-    if (s) discovered = new Set(JSON.parse(s));
-    // always ensure starters
-    STARTER_ATOMS.forEach(a => discovered.add(a));
+    const saved = JSON.parse(store.get('eureka_v2') || '[]');
+    if (Array.isArray(saved)) saved.forEach(id => { if (E[id]) discovered.add(id); });
+  } catch (e) {}
 
-    // Migrate from old periodic.html standalone (periodic_v1)
-    // Those stored element symbols like ['H','He','C','N','O','Li',...] — same keys we use for atoms
-    try {
-      const oldP = localStorage.getItem('periodic_v1');
-      if (oldP) {
-        const oldSet = JSON.parse(oldP);
-        let migrated = false;
-        oldSet.forEach(sym => {
-          if (E[sym] && !discovered.has(sym)) {
-            discovered.add(sym);
-            migrated = true;
-          }
-        });
-        if (migrated) {
-          saveState();
-          console.log('[Eureka] Migrated periodic_v1 discoveries into eureka_v2');
-        }
-        // Remove old key so migration doesn't run again
-        localStorage.removeItem('periodic_v1');
-      }
-    } catch(e2) {}
-  } catch(e) {}
+  // One-time migration from the old standalone periodic.html (periodic_v1),
+  // which stored bare element symbols — the same ids atoms use here.
+  try {
+    const old = JSON.parse(store.get('periodic_v1') || 'null');
+    if (Array.isArray(old)) old.forEach(sym => { if (E[sym]) discovered.add(sym); });
+  } catch (e) {}
+  store.del('periodic_v1');
+
+  STARTER_ATOMS.forEach(a => discovered.add(a));
+  applyUnlockRules();
 }
+
 function saveState() {
-  try { localStorage.setItem('eureka_v2', JSON.stringify([...discovered])); } catch(e) {}
+  store.set('eureka_v2', JSON.stringify([...discovered]));
+  queueCloudSave();
 }
 
 // ═══════════════════════════════════════════════════════
@@ -1864,88 +1914,101 @@ function computeLiveCounts() {
   return counts;
 }
 
-function symbolSizeClass(symbol) {
-  return symbol.length > 6 ? ' xs' : symbol.length > 3 ? ' sm' : '';
+const TRAY_SECTIONS = [
+  { key:'atom',     label:'Elements',   icon:'atom' },
+  { key:'molecule', label:'Molecules',  icon:'flask' },
+  { key:'compound', label:'Compounds',  icon:'globe' },
+  { key:'danger',   label:'Danger', danger:true, icon:'skull' },
+];
+
+function bubbleBg(el) {
+  return `radial-gradient(circle at 35% 35%, ${lighten(el.color)}, ${el.color})`;
 }
 
 function renderTray() {
-  const scroll = document.getElementById('trayScroll');
+  const scroll = $('trayScroll');
   scroll.innerHTML = '';
+  hideTrayTip();
 
   const counts = computeLiveCounts();
-
-  const sections = [
-    { key:'atom',     label:'Elements',               icon:'atom' },
-    { key:'molecule', label:'Molecules & Compounds',  icon:'flask' },
-    { key:'compound', label:'Complex Discoveries',    icon:'globe' },
-    { key:'danger',   label:'Danger', danger:true,    icon:'skull' },
-  ];
-
+  const buckets = document.createElement('div');
+  buckets.className = 'tray-buckets';
   let shown = 0;
 
-  sections.forEach(sec => {
-    // Only discovered items that can still reach something new — everything
-    // else is clutter and reappears the moment it becomes combinable again.
+  TRAY_SECTIONS.forEach(sec => {
     const items = Object.values(E).filter(el => {
       if (!discovered.has(el.id) || !counts[el.id]) return false;
-      const isDanger = el.danger || el.tier === 'danger';
-      return sec.key === 'danger' ? isDanger : (!isDanger && el.tier === sec.key);
+      return sec.key === 'danger' ? isDangerEl(el) : (!isDangerEl(el) && el.tier === sec.key);
     });
     if (!items.length) return;
 
-    items.sort((a, b) => {
-      if (sec.key === 'atom' && typeof PERIODIC_ELEMENTS !== 'undefined') {
-        return (PERIODIC_ELEMENTS[a.id]?.num || 999) - (PERIODIC_ELEMENTS[b.id]?.num || 999);
-      }
-      return a.name.localeCompare(b.name);
-    });
+    items.sort((a, b) => sec.key === 'atom'
+      ? (PERIODIC_ELEMENTS[a.id]?.num || 999) - (PERIODIC_ELEMENTS[b.id]?.num || 999)
+      : a.name.localeCompare(b.name));
 
-    const label = document.createElement('div');
-    label.className = 'tray-section-label' + (sec.danger ? ' danger-label' : '');
-    label.innerHTML = icon(sec.icon, 'lbl-ico') + sec.label;
-    scroll.appendChild(label);
+    const bucket = document.createElement('div');
+    bucket.className = 'tray-bucket' + (sec.danger ? ' danger-bucket' : '');
+    bucket.innerHTML = `
+      <div class="tray-bucket-head">
+        ${icon(sec.icon, 'lbl-ico')}<span>${sec.label}</span>
+        <span class="tray-bucket-count">${items.length}</span>
+      </div>`;
 
     const grid = document.createElement('div');
     grid.className = 'tray-grid';
 
     items.forEach(el => {
-      const isDanger = el.danger || el.tier === 'danger';
+      const danger = isDangerEl(el);
+      const n = counts[el.id];
       const item = document.createElement('div');
       item.className = 'tray-item';
       item.dataset.name = el.name;
-      item.setAttribute('aria-label', el.name);
+      item.dataset.symbol = el.symbol;
+      item.setAttribute('role', 'button');
+      item.tabIndex = 0;
+      item.setAttribute('aria-label', `${el.name}, ${n} new combination${n === 1 ? '' : 's'}. Add to the lab bench.`);
       item.innerHTML = `
-        <span class="discovery-badge">${counts[el.id]}</span>
-        <div class="tray-bubble ${isDanger ? 'danger-tray' : ''}"
-             style="background:radial-gradient(circle at 35% 35%, ${lighten(el.color)}, ${el.color});
-                    box-shadow:0 3px 14px ${el.shadow};
-                    color:${el.tc}">
-          <span class="tray-symbol${symbolSizeClass(el.symbol)}">${el.symbol}</span>
-          <span class="tray-sub">${el.sub||''}</span>
+        <div class="tray-mark">
+          <span class="discovery-badge">${n}</span>
+          <div class="tray-bubble ${danger ? 'danger-tray' : ''}"
+               style="background:${bubbleBg(el)};box-shadow:0 2px 8px ${el.shadow};color:${el.tc}">${iconEl(el)}</div>
         </div>
+        <span class="tray-symbol${danger ? ' danger-symbol' : ''}">${el.symbol}</span>
       `;
       attachTrayDrag(item, el.id);
       grid.appendChild(item);
       shown++;
     });
 
-    scroll.appendChild(grid);
+    bucket.appendChild(grid);
+    buckets.appendChild(bucket);
   });
 
-  if (!shown) {
+  if (shown) {
+    scroll.appendChild(buckets);
+  } else {
     const empty = document.createElement('div');
     empty.className = 'tray-empty';
-    empty.textContent = 'Nothing left to combine right now. Open the Encyclopedia to review what you have found.';
+    empty.textContent = discovered.size >= Object.keys(E).length
+      ? 'You found everything. The lab is complete!'
+      : 'Nothing left to combine right now. Try the Periodic quizzes to unlock more elements.';
     scroll.appendChild(empty);
   }
+  updateTrayScrollable();
+}
+
+function updateTrayScrollable() {
+  const tray = $('tray');
+  tray.classList.toggle('scrollable', tray.scrollHeight > tray.clientHeight + 1);
 }
 
 // ═══════════════════════════════════════════════════════
-// SPAWN — drag a tile out of the tray and drop it where you want it
+// SPAWN — tap a tile to drop it in the middle of the bench, or drag it out
+// of the tray to put it exactly where you want it
 // ═══════════════════════════════════════════════════════
 let trayDrag = null;
-
 let trayTip = null;
+let lastTouchAt = 0;      // touch taps are followed by synthetic mouse events — ignore those
 
 function showTrayTip(item) {
   if (!trayTip) {
@@ -1953,226 +2016,302 @@ function showTrayTip(item) {
     trayTip.className = 'tray-tip';
     document.body.appendChild(trayTip);
   }
-  trayTip.textContent = item.dataset.name;
+  trayTip.innerHTML = `${escapeHtml(item.dataset.name)}<b>${escapeHtml(item.dataset.symbol)}</b>`;
   const r = item.getBoundingClientRect();
   trayTip.style.left = (r.left + r.width / 2) + 'px';
   trayTip.style.top  = (r.top - 6) + 'px';
   trayTip.classList.add('show');
 }
-
 function hideTrayTip() { if (trayTip) trayTip.classList.remove('show'); }
 
 function attachTrayDrag(item, elId) {
   const onDown = (e) => {
-    const p = e.touches ? e.touches[0] : e;
-    trayDrag = { elId, startX: p.clientX, startY: p.clientY, moved: false, ghost: null };
+    const touch = !!e.touches;
+    if (touch) {
+      if (e.touches.length > 1) { cancelTrayDrag(); return; }
+      lastTouchAt = Date.now();
+    } else if (e.button !== 0 || Date.now() - lastTouchAt < 700) {
+      return;
+    }
+    cancelTrayDrag();
+    const p = touch ? e.touches[0] : e;
+    // If the tray can scroll, a swipe has to be allowed to scroll it, so the
+    // tile is only picked up after a short hold (or a sideways pull).
+    const mustHold = touch && $('tray').classList.contains('scrollable');
+    const d = trayDrag = { elId, item, startX: p.clientX, startY: p.clientY, moved: false, ghost: null, armed: !mustHold, timer: null };
+    if (mustHold) {
+      d.timer = setTimeout(() => {
+        if (trayDrag !== d) return;
+        d.armed = true;
+        item.classList.add('armed');
+      }, 170);
+    }
     hideTrayTip();
-    if (!e.touches) e.preventDefault();
+    if (!touch) e.preventDefault();
   };
   item.addEventListener('mousedown', onDown);
-  item.addEventListener('touchstart', onDown, {passive:true});
-  item.addEventListener('mouseenter', () => { if (!trayDrag) showTrayTip(item); });
+  item.addEventListener('touchstart', onDown, { passive: true });
+  item.addEventListener('mouseenter', () => { if (!trayDrag && Date.now() - lastTouchAt > 700) showTrayTip(item); });
   item.addEventListener('mouseleave', hideTrayTip);
+  item.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    dropFromTray(elId);
+  });
 }
 
-function makeTrayGhost(elId) {
-  const el = E[elId];
-  const g = document.createElement('div');
-  g.className = 'tray-ghost';
-  g.style.background = `radial-gradient(circle at 35% 35%, ${lighten(el.color)}, ${el.color})`;
-  g.style.boxShadow = `0 10px 30px ${el.shadow}`;
-  g.style.color = el.tc;
-  g.innerHTML = `<span class="tray-symbol${symbolSizeClass(el.symbol)}">${el.symbol}</span>
-                 <span class="tray-sub">${el.sub||''}</span>`;
-  return g;
+function cancelTrayDrag() {
+  const d = trayDrag;
+  if (!d) return;
+  trayDrag = null;
+  clearTimeout(d.timer);
+  d.item.classList.remove('armed');
+  if (d.ghost) d.ghost.remove();
 }
 
 function overCanvas(cx, cy) {
-  const r = document.getElementById('labCanvas').getBoundingClientRect();
+  const r = $('labCanvas').getBoundingClientRect();
   return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom;
 }
 
-// Returns true once an actual drag is underway, so the caller can swallow the
-// scroll gesture.
+// Returns true when the gesture belongs to the drag (so the caller should
+// stop the browser from scrolling with it).
 function trayDragMove(cx, cy) {
-  if (!trayDrag) return false;
-  if (!trayDrag.moved) {
-    if (Math.abs(cx - trayDrag.startX) < 6 && Math.abs(cy - trayDrag.startY) < 6) return false;
-    trayDrag.moved = true;
-    trayDrag.ghost = makeTrayGhost(trayDrag.elId);
-    document.body.appendChild(trayDrag.ghost);
+  const d = trayDrag;
+  if (!d) return false;
+  if (!d.moved) {
+    const dx = cx - d.startX, dy = cy - d.startY;
+    if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return d.armed;
+    if (!d.armed) {
+      if (Math.abs(dx) <= Math.abs(dy)) { cancelTrayDrag(); return false; }   // a scroll
+      d.armed = true;
+    }
+    d.moved = true;
+    clearTimeout(d.timer);
+    const el = E[d.elId];
+    d.ghost = document.createElement('div');
+    d.ghost.className = 'tray-ghost';
+    d.ghost.style.background = bubbleBg(el);
+    d.ghost.style.boxShadow = `0 10px 30px ${el.shadow}`;
+    d.ghost.style.color = el.tc;
+    d.ghost.innerHTML = iconEl(el);
+    document.body.appendChild(d.ghost);
   }
-  trayDrag.ghost.style.left = cx + 'px';
-  trayDrag.ghost.style.top  = cy + 'px';
-  trayDrag.ghost.classList.toggle('over-canvas', overCanvas(cx, cy));
+  d.ghost.style.left = cx + 'px';
+  d.ghost.style.top  = cy + 'px';
+  d.ghost.classList.toggle('over-canvas', overCanvas(cx, cy));
   return true;
 }
 
 function trayDragEnd(cx, cy) {
-  if (!trayDrag) return;
   const d = trayDrag;
-  trayDrag = null;
-  if (d.ghost) d.ghost.remove();
+  if (!d) return;
+  cancelTrayDrag();
+  if (!d.moved) { dropFromTray(d.elId); return; }
+  if (!overCanvas(cx, cy)) return;                 // dropped off the bench — cancel
+  dropFromTray(d.elId, cx, cy);
+}
 
-  const r = document.getElementById('labCanvas').getBoundingClientRect();
-  let x, y;
-  if (d.moved) {
-    if (!overCanvas(cx, cy)) return;   // dropped off the board — cancel
-    x = cx - r.left - 33;
-    y = cy - r.top - 33;
-  } else {
-    x = r.width / 2 - 33;              // plain tap lands dead centre
-    y = r.height / 2 - 33;
-  }
-  x = Math.max(4, Math.min(x, r.width - 70));
-  y = Math.max(4, Math.min(y, r.height - 70));
-
-  const obj = spawnElement(d.elId, x, y);
+// With no coordinates the element lands in the middle of the bench.
+function dropFromTray(elId, cx, cy) {
+  const obj = spawnElement(elId, 0, 0);
+  if (!obj) return;
+  const r = $('labCanvas').getBoundingClientRect();
+  const x = cx === undefined ? r.width / 2 : cx - r.left;
+  const y = cy === undefined ? r.height / 2 : cy - r.top;
+  placeEl(obj, x - obj.w / 2, y - obj.bh / 2);
   SFX.pop();
-  if (obj) {
-    const hit = findClosest(obj);
-    if (hit) attemptReaction(obj, hit);
-  }
+  const hit = findClosest(obj);
+  if (hit) attemptReaction(obj, hit);
 }
 
 document.addEventListener('mousemove', e => { if (trayDrag) trayDragMove(e.clientX, e.clientY); });
+document.addEventListener('mouseup', e => { if (trayDrag) trayDragEnd(e.clientX, e.clientY); });
 document.addEventListener('touchmove', e => {
   if (!trayDrag) return;
+  if (e.touches.length > 1) { cancelTrayDrag(); return; }
   const t = e.touches[0];
-  if (trayDragMove(t.clientX, t.clientY) && e.cancelable) e.preventDefault();
-}, {passive:false});
-document.addEventListener('mouseup', e => { if (trayDrag) trayDragEnd(e.clientX, e.clientY); });
+  if (trayDragMove(t.clientX, t.clientY)) {
+    if (e.cancelable) e.preventDefault();
+    else if (trayDrag && !trayDrag.moved) cancelTrayDrag();   // the browser already took it as a scroll
+  }
+}, { passive: false });
 document.addEventListener('touchend', e => {
   if (!trayDrag) return;
+  lastTouchAt = Date.now();
   const t = e.changedTouches[0];
+  if (e.cancelable) e.preventDefault();            // no synthetic click/mouse events after the tap
   trayDragEnd(t.clientX, t.clientY);
-});
+}, { passive: false });
+document.addEventListener('touchcancel', cancelTrayDrag);
+window.addEventListener('blur', cancelTrayDrag);
 
+// ═══════════════════════════════════════════════════════
+// BENCH ELEMENTS
+// ═══════════════════════════════════════════════════════
 function spawnElement(elId, x, y) {
   const el = E[elId];
   if (!el) return null;
-  const canvas = document.getElementById('labCanvas');
-  const isDanger = el.danger || el.tier === 'danger';
-  const bubbleBg = `radial-gradient(circle at 35% 35%, ${lighten(el.color)}, ${el.color})`;
+  const canvas = $('labCanvas');
+  const danger = isDangerEl(el);
 
   const dom = document.createElement('div');
   dom.className = 'canvas-element';
-  dom.style.left = x+'px';
-  dom.style.top = y+'px';
   dom.innerHTML = `
-    <div class="el-bubble ${isDanger ? 'danger-bubble' : ''}"
-         style="background:${bubbleBg};
+    <div class="el-bubble ${danger ? 'danger-bubble' : ''}"
+         style="background:${bubbleBg(el)};
                 box-shadow:0 4px 20px ${el.shadow}, inset 0 1px 0 rgba(255,255,255,0.2);
                 color:${el.tc}">
-      ${isDanger ? `<span class="danger-skull">${icon('skull')}</span>` : ''}
+      ${danger ? `<span class="danger-skull">${icon('skull')}</span>` : ''}
       <span class="el-symbol${el.symbol.length > 6 ? ' xs' : el.symbol.length > 3 ? ' sm' : ''}">${el.symbol}</span>
-      <span class="el-sub">${el.sub||''}</span>
+      <span class="el-sub">${el.sub || ''}</span>
     </div>
-    <span class="el-name ${isDanger ? 'danger-name' : ''}">${el.name}</span>
+    <span class="el-name ${danger ? 'danger-name' : ''}">${el.name}</span>
   `;
-
-  const obj = { id: nextId++, elId, x, y, domEl: dom };
-  canvasEls.push(obj);
   canvas.appendChild(dom);
+
+  // w = full width (the name can be wider than the bubble), bh = bubble height.
+  const obj = { id: nextId++, elId, x: 0, y: 0, domEl: dom, busy: false,
+                w: dom.offsetWidth, h: dom.offsetHeight, bh: dom.firstElementChild.offsetHeight };
+  canvasEls.push(obj);
+  placeEl(obj, x, y);
 
   dom.addEventListener('touchstart', e => {
     e.preventDefault(); e.stopPropagation();
-    const t = e.touches[0];
-    const r = dom.getBoundingClientRect();
-    obj._tapStart = { x: t.clientX, y: t.clientY, time: Date.now() };
-    startDrag(obj, t.clientX, t.clientY, t.clientX-r.left, t.clientY-r.top);
-  }, {passive:false});
+    lastTouchAt = Date.now();
+    const t = e.changedTouches[0];
+    startDrag(obj, t.clientX, t.clientY, t.identifier);
+  }, { passive: false });
   dom.addEventListener('mousedown', e => {
+    if (e.button !== 0) return;
     e.preventDefault();
-    const r = dom.getBoundingClientRect();
-    obj._tapStart = { x: e.clientX, y: e.clientY, time: Date.now() };
-    startDrag(obj, e.clientX, e.clientY, e.clientX-r.left, e.clientY-r.top);
+    startDrag(obj, e.clientX, e.clientY, null);
   });
 
   updateHint();
   return obj;
 }
 
+// Position an element, keeping all of it on the bench.
+function placeEl(obj, x, y) {
+  const c = $('labCanvas');
+  obj.x = Math.max(4, Math.min(x, c.clientWidth - obj.w - 4));
+  obj.y = Math.max(4, Math.min(y, c.clientHeight - obj.h - 4));
+  obj.domEl.style.left = obj.x + 'px';
+  obj.domEl.style.top = obj.y + 'px';
+}
+
+function removeEl(obj) {
+  obj.domEl.remove();
+  canvasEls = canvasEls.filter(e => e.id !== obj.id);
+}
+
+function clearCanvas() {
+  if (dragging) { dragging = null; }
+  canvasEls.forEach(e => e.domEl.remove());
+  canvasEls = [];
+  updateHint();
+}
+
+function updateHint() {
+  $('canvasHint').style.opacity = canvasEls.length === 0 ? '1' : '0';
+}
+
 // ═══════════════════════════════════════════════════════
 // DRAG
 // ═══════════════════════════════════════════════════════
-function startDrag(obj, cx, cy, ox, oy) {
-  dragging = obj;
-  dragOffX = ox||33; dragOffY = oy||33;
+let dragging = null;
+
+function startDrag(obj, cx, cy, touchId) {
+  if (obj.busy || dragging) return;
+  const r = obj.domEl.getBoundingClientRect();
+  dragging = { obj, touchId, offX: cx - r.left, offY: cy - r.top, startX: cx, startY: cy, startTime: Date.now(), lastX: cx, lastY: cy };
   obj.domEl.classList.add('dragging');
 }
 
-document.addEventListener('touchmove', e => {
-  if (!dragging) return;
-  e.preventDefault();
-  moveDrag(e.touches[0].clientX, e.touches[0].clientY);
-}, {passive:false});
-
-document.addEventListener('mousemove', e => {
-  if (!dragging) return;
-  moveDrag(e.clientX, e.clientY);
-});
-
-function moveDrag(cx, cy) {
-  if (!dragging) return;
-  const r = document.getElementById('labCanvas').getBoundingClientRect();
-  dragging.x = cx - r.left - dragOffX;
-  dragging.y = cy - r.top - dragOffY;
-  dragging.domEl.style.left = dragging.x+'px';
-  dragging.domEl.style.top = dragging.y+'px';
-
-  // Trash hover feedback
-  const trash = document.getElementById('trashBtn');
-  const tr = trash.getBoundingClientRect();
-  const over = cx >= tr.left-10 && cx <= tr.right+10 && cy >= tr.top-10 && cy <= tr.bottom+10;
-  trash.classList.toggle('drag-hover', over);
+function dragTouch(list) {
+  for (let i = 0; i < list.length; i++) if (list[i].identifier === dragging.touchId) return list[i];
+  return null;
 }
 
-document.addEventListener('touchend', endDrag);
-document.addEventListener('mouseup', endDrag);
+function overTrash(cx, cy, pad) {
+  const tr = $('trashBtn').getBoundingClientRect();
+  return cx >= tr.left - pad && cx <= tr.right + pad && cy >= tr.top - pad && cy <= tr.bottom + pad;
+}
 
-function endDrag(e) {
-  if (!dragging) return;
-  dragging.domEl.classList.remove('dragging');
-  const trash = document.getElementById('trashBtn');
-  trash.classList.remove('drag-hover');
-  const dropped = dragging;
+function moveDrag(cx, cy) {
+  const d = dragging;
+  d.lastX = cx; d.lastY = cy;
+  const r = $('labCanvas').getBoundingClientRect();
+  // Free movement while held — sliding it off the bench is how you put it away.
+  d.obj.x = cx - r.left - d.offX;
+  d.obj.y = cy - r.top - d.offY;
+  d.obj.domEl.style.left = d.obj.x + 'px';
+  d.obj.domEl.style.top = d.obj.y + 'px';
+  $('trashBtn').classList.toggle('drag-hover', overTrash(cx, cy, 10));
+}
+
+function endDrag(cx, cy) {
+  const d = dragging;
+  if (!d) return;
   dragging = null;
+  const obj = d.obj;
+  obj.domEl.classList.remove('dragging');
+  $('trashBtn').classList.remove('drag-hover');
 
-  const cx = e.changedTouches ? e.changedTouches[0].clientX : e.clientX;
-  const cy = e.changedTouches ? e.changedTouches[0].clientY : e.clientY;
-
-  // Tap detection — quick tap with no movement = show info
-  if (dropped._tapStart) {
-    const dx = Math.abs(cx - dropped._tapStart.x);
-    const dy = Math.abs(cy - dropped._tapStart.y);
-    const dt = Date.now() - dropped._tapStart.time;
-    if (dx < 8 && dy < 8 && dt < 250) {
-      showPTDetail(dropped.elId);
-      return;
-    }
+  // A quick tap with no movement opens the info card.
+  if (Math.abs(cx - d.startX) < 8 && Math.abs(cy - d.startY) < 8 && Date.now() - d.startTime < 300) {
+    showPTDetail(obj.elId);
+    return;
   }
 
-  // Check if dropped on trash
-  const trashRect = trash.getBoundingClientRect();
-  if (cx >= trashRect.left && cx <= trashRect.right && cy >= trashRect.top && cy <= trashRect.bottom) {
-    removeEl(dropped);
+  // Dropped on the trash, or dragged off the bench (back toward the tray).
+  if (overTrash(cx, cy, 0) || !overCanvas(cx, cy)) {
+    removeEl(obj);
     updateHint();
     return;
   }
 
-  const hit = findClosest(dropped);
-  if (hit) attemptReaction(dropped, hit);
+  placeEl(obj, obj.x, obj.y);
+  const hit = findClosest(obj);
+  if (hit) attemptReaction(obj, hit);
 }
 
+document.addEventListener('mousemove', e => { if (dragging && dragging.touchId === null) moveDrag(e.clientX, e.clientY); });
+document.addEventListener('mouseup', e => { if (dragging && dragging.touchId === null) endDrag(e.clientX, e.clientY); });
+document.addEventListener('touchmove', e => {
+  if (!dragging || dragging.touchId === null) return;
+  const t = dragTouch(e.touches);
+  if (!t) return;
+  if (e.cancelable) e.preventDefault();
+  moveDrag(t.clientX, t.clientY);
+}, { passive: false });
+document.addEventListener('touchend', e => {
+  if (!dragging || dragging.touchId === null) return;
+  const t = dragTouch(e.changedTouches);
+  if (t) { lastTouchAt = Date.now(); endDrag(t.clientX, t.clientY); }
+});
+function abortDrag() {
+  if (!dragging) return;
+  // Not a tap, not a delete: just settle wherever it was last seen on the bench.
+  const d = dragging;
+  dragging = null;
+  d.obj.domEl.classList.remove('dragging');
+  $('trashBtn').classList.remove('drag-hover');
+  placeEl(d.obj, d.obj.x, d.obj.y);
+}
+document.addEventListener('touchcancel', abortDrag);
+window.addEventListener('blur', abortDrag);
+
+function centerOf(o) { return { x: o.x + o.w / 2, y: o.y + o.bh / 2 }; }
+
 function findClosest(obj) {
-  const THRESHOLD = 92;
-  let closest = null, closestDist = THRESHOLD;
+  const a = centerOf(obj);
+  let closest = null, closestDist = obj.bh * 1.4;       // bubbles roughly overlapping
   for (const other of canvasEls) {
-    if (other.id === obj.id) continue;
-    const dx = (other.x+33) - (obj.x+33);
-    const dy = (other.y+33) - (obj.y+33);
-    const dist = Math.sqrt(dx*dx+dy*dy);
+    if (other.id === obj.id || other.busy) continue;
+    const b = centerOf(other);
+    const dist = Math.hypot(b.x - a.x, b.y - a.y);
     if (dist < closestDist) { closestDist = dist; closest = other; }
   }
   return closest;
@@ -2181,78 +2320,74 @@ function findClosest(obj) {
 // ═══════════════════════════════════════════════════════
 // REACTIONS
 // ═══════════════════════════════════════════════════════
+const PANIC_IDS = ['MUSTARD_GAS','NITROGLYCERIN','TNT','PHOSGENE','THERMITE'];
+const MEGA_IDS = ['LIFE','OCEAN','PHOTOSYNTHESIS','ATMOSPHERE'];
+
 function attemptReaction(a, b) {
-  const key = makeKey(a.elId, b.elId);
-  const resultId = REACTIONS[key];
+  const resultId = REACTIONS[makeKey(a.elId, b.elId)];
 
-  if (resultId && E[resultId]) {
-    const isDanger = E[resultId].danger || E[resultId].tier === 'danger';
-
-    // Flash
-    const flash = document.createElement('div');
-    flash.className = 'screen-flash ' + (isDanger ? 'red' : 'white');
-    document.body.appendChild(flash);
-    setTimeout(() => flash.remove(), 600);
-
-    a.domEl.classList.add('merging');
-    b.domEl.classList.add('merging');
-    SFX.merge();
-
-    setTimeout(() => {
-      const midX = (a.x + b.x) / 2;
-      const midY = (a.y + b.y) / 2;
-      removeEl(a); removeEl(b);
-
-      const isNew = !discovered.has(resultId);
-      discovered.add(resultId);
-      saveState();
-      if (isNew) lastDiscoveryTime = Date.now();
-
-      const newObj = spawnElement(resultId, midX, midY);
-
-      if (isNew) {
-        updateCounts();
-        checkAtomUnlocks(resultId);
-        setTimeout(() => showDiscovery(resultId, a.elId, b.elId, isDanger), 400);
-        if (isDanger) {
-          spawnDangerConfetti();
-          const isPanic = ['MUSTARD_GAS','NITROGLYCERIN','TNT','PHOSGENE','THERMITE'].includes(resultId);
-          isPanic ? SFX.dangerPanic() : SFX.danger();
-        } else {
-          spawnConfetti();
-          const isMega = ['LIFE','OCEAN','PHOTOSYNTHESIS','ATMOSPHERE'].includes(resultId);
-          isMega ? SFX.discoverMega() : SFX.discover();
-          // [ticket-644] After first discovery, gently offer notifications
-          try { window.eurekaPush && window.eurekaPush.maybePromptAfterDiscovery(); } catch(e) {}
-        }
-      }
-      // Gizmo always reacts, new or not
-      setTimeout(() => gizmoReact(resultId, isDanger), 100);
-
-      renderTray();
-    }, 320);
-
-  } else {
+  if (!resultId || !E[resultId]) {
     bounceApart(a, b);
     SFX.noReaction();
     gizmoNoReaction();
+    return;
   }
-}
 
-function removeEl(obj) {
-  obj.domEl.remove();
-  canvasEls = canvasEls.filter(e => e.id !== obj.id);
+  const danger = isDangerEl(E[resultId]);
+  a.busy = b.busy = true;         // neither can be grabbed or reacted again mid-merge
+
+  const flash = document.createElement('div');
+  flash.className = 'screen-flash ' + (danger ? 'red' : 'white');
+  document.body.appendChild(flash);
+  setTimeout(() => flash.remove(), 600);
+
+  a.domEl.classList.add('merging');
+  b.domEl.classList.add('merging');
+  SFX.merge();
+
+  setTimeout(() => {
+    const ca = centerOf(a), cb = centerOf(b);
+    removeEl(a); removeEl(b);
+
+    const isNew = !discovered.has(resultId);
+    discovered.add(resultId);
+
+    const made = spawnElement(resultId, 0, 0);
+    placeEl(made, (ca.x + cb.x) / 2 - made.w / 2, (ca.y + cb.y) / 2 - made.bh / 2);
+
+    if (isNew) {
+      saveState();
+      lastDiscoveryTime = Date.now();
+      updateCounts();
+      checkAtomUnlocks(resultId);
+      setTimeout(() => showDiscovery(resultId, a.elId, b.elId, danger), 400);
+      if (danger) {
+        spawnDangerConfetti();
+        PANIC_IDS.includes(resultId) ? SFX.dangerPanic() : SFX.danger();
+      } else {
+        spawnConfetti();
+        MEGA_IDS.includes(resultId) ? SFX.discoverMega() : SFX.discover();
+        eurekaPush.maybePromptAfterDiscovery();
+      }
+      renderTray();
+    }
+    setTimeout(() => gizmoReact(resultId, danger), 100);
+  }, 320);
 }
 
 function bounceApart(a, b) {
-  const dx = a.x-b.x, dy = a.y-b.y;
-  const len = Math.sqrt(dx*dx+dy*dy)||1;
-  const nx = dx/len*28, ny = dy/len*28;
-  a.x+=nx; a.y+=ny; b.x-=nx; b.y-=ny;
-  [a,b].forEach(o => {
-    o.domEl.style.transition='left 0.2s,top 0.2s';
-    o.domEl.style.left=o.x+'px'; o.domEl.style.top=o.y+'px';
-    setTimeout(()=>o.domEl.style.transition='',220);
+  const ca = centerOf(a), cb = centerOf(b);
+  let dx = ca.x - cb.x, dy = ca.y - cb.y;
+  // Stacked exactly (two taps land both in the middle): pick a direction.
+  if (Math.hypot(dx, dy) < 1) { const ang = Math.random() * Math.PI * 2; dx = Math.cos(ang); dy = Math.sin(ang); }
+  const len = Math.hypot(dx, dy);
+  const want = a.bh * 1.5;                              // end up clearly apart, outside merge range
+  const push = Math.max(14, (want - len) / 2 + 6);
+  const nx = dx / len * push, ny = dy / len * push;
+  [[a, nx, ny], [b, -nx, -ny]].forEach(([o, mx, my]) => {
+    o.domEl.style.transition = 'left 0.2s var(--ease), top 0.2s var(--ease)';
+    placeEl(o, o.x + mx, o.y + my);
+    setTimeout(() => { o.domEl.style.transition = ''; }, 220);
   });
 }
 
@@ -2260,125 +2395,168 @@ function bounceApart(a, b) {
 // ATOM UNLOCKS
 // ═══════════════════════════════════════════════════════
 function checkAtomUnlocks(resultId) {
-  const unlocks = ATOM_UNLOCKS[resultId];
-  if (!unlocks) return;
-  unlocks.forEach((atomId, i) => {
-    if (!discovered.has(atomId)) {
-      setTimeout(() => {
-        discovered.add(atomId);
-        saveState();
-        showUnlockToast(atomId);
-        renderTray();
-        updateCounts();
-      }, i * 1200 + 2800);
-    }
-  });
+  const fresh = (ATOM_UNLOCKS[resultId] || []).filter(id => E[id] && !discovered.has(id));
+  if (!fresh.length) return;
+  // Bank them right away (so quitting mid-celebration loses nothing) but keep
+  // them out of the tray until their toast announces them.
+  fresh.forEach(id => discovered.add(id));
+  saveState();
+  fresh.forEach((id, i) => pendingUnlocks.add(id));
+  fresh.forEach((id, i) => setTimeout(() => announceUnlock(id), i * 1400 + 2600));
 }
 
+// Unlocked but not announced yet: hidden from the tray until their toast.
+const pendingUnlocks = new Set();
+function announceUnlock(id) {
+  pendingUnlocks.delete(id);
+  showUnlockToast(id);
+  renderTray();
+  updateCounts();
+}
+
+let toastTimer = null;
 function showUnlockToast(atomId) {
   const el = E[atomId];
   if (!el) return;
-  const toast = document.getElementById('unlockToast');
-  const bubble = document.getElementById('unlockBubble');
-  const text = document.getElementById('unlockText');
-  const sub = document.getElementById('unlockSub');
-
-  bubble.style.background = `radial-gradient(circle at 35% 35%, ${lighten(el.color)}, ${el.color})`;
+  const bubble = $('unlockBubble');
+  bubble.style.background = bubbleBg(el);
   bubble.style.color = el.tc;
   bubble.style.boxShadow = `0 0 16px ${el.shadow}`;
-  bubble.innerHTML = `<span style="font-size:13px;font-weight:900">${el.symbol}</span>`;
-  text.textContent = `${el.name} Unlocked!`;
-  sub.textContent = 'New element in your tray';
+  bubble.textContent = el.symbol;
+  $('unlockText').textContent = `${el.name} unlocked!`;
+  $('unlockSub').textContent = 'New element in your tray';
   SFX.unlock();
 
+  const toast = $('unlockToast');
   toast.classList.add('show');
-  setTimeout(() => toast.classList.remove('show'), 2800);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
   gizmoUnlock();
 }
 
 // ═══════════════════════════════════════════════════════
-// DISCOVERY POPUP
+// DISCOVERY / DETAIL CARD
 // ═══════════════════════════════════════════════════════
-function showDiscovery(resultId, aId, bId, isDanger) {
+let cardOpenedAt = 0;
+function hideDiscoveryCard() { $('discoveryOverlay').classList.remove('show'); }
+
+function openCard(el, opts) {
+  const danger = isDangerEl(el);
+  const mode = danger ? 'danger' : 'normal';
+  const overlay = $('discoveryOverlay');
+  const wasOpen = overlay.classList.contains('show');
+
+  const glyph = $('discEmoji');
+  glyph.innerHTML = iconEl(el);
+  glyph.style.color = el.color;
+  $('discName').textContent = el.name;
+  $('discFormula').textContent = el.symbol;
+  $('discFormula').className = 'disc-formula ' + mode;
+  $('discReaction').textContent = opts.reaction;
+  $('discFact').textContent = el.fact;
+  if (opts.extraHtml) $('discFact').insertAdjacentHTML('beforeend', opts.extraHtml);
+
+  overlay.className = 'discovery-overlay' + (danger ? ' danger-overlay' : '');
+  $('discoveryCard').className = 'discovery-card' + (danger ? ' danger-card' : '');
+  $('discoveryCard').scrollTop = 0;
+  $('discCategory').className = 'disc-category ' + mode;
+  $('discCategory').innerHTML = opts.categoryHtml;
+  $('discFactBox').className = 'disc-fact-box ' + mode;
+  $('discFactLabel').className = 'disc-fact-label ' + mode;
+  $('discFactLabel').innerHTML = danger ? icon('radiation') + ' Hazard Report' : icon('brain') + ' Science Fact';
+  const btn = $('discBtn');
+  btn.className = 'disc-btn ' + mode;
+  btn.textContent = opts.button;
+
+  // Force the entrance animation to replay even if a card was already up.
+  if (wasOpen) void overlay.offsetWidth;
+  overlay.classList.add('show');
+  cardOpenedAt = Date.now();
+  if (!wasOpen) pushBack(hideDiscoveryCard);
+}
+
+function showDiscovery(resultId, aId, bId, danger) {
   const el = E[resultId];
-  const a = E[aId], b = E[bId];
+  openCard(el, {
+    reaction: `${E[aId]?.symbol || aId} + ${E[bId]?.symbol || bId} → ${el.symbol}`,
+    categoryHtml: danger ? icon('skull') + ' Danger Zone' : icon('sparkle') + ' New Discovery!',
+    button: danger ? "Noted. Don't try this at home." : 'Keep exploring',
+  });
+}
 
-  const overlay = document.getElementById('discoveryOverlay');
-  const card = document.getElementById('discoveryCard');
-  const cat = document.getElementById('discCategory');
-  const formula = document.getElementById('discFormula');
-  const factBox = document.getElementById('discFactBox');
-  const factLabel = document.getElementById('discFactLabel');
-  const btn = document.getElementById('discBtn');
+function closeDiscovery(fromBackdrop) {
+  if (!$('discoveryOverlay').classList.contains('show')) return;
+  // A stray tap on the bench shouldn't dismiss a card that only just appeared.
+  if (fromBackdrop && Date.now() - cardOpenedAt < 700) return;
+  hideDiscoveryCard();
+  popBack(hideDiscoveryCard);
+}
 
-  const discEmoji = document.getElementById('discEmoji');
-  discEmoji.innerHTML = iconEl(el);
-  discEmoji.style.color = el.color;
-  document.getElementById('discName').textContent = el.name;
-  formula.textContent = el.symbol;
-  document.getElementById('discReaction').textContent = `${a?.symbol||aId} + ${b?.symbol||bId} → ${el.symbol}`;
-  document.getElementById('discFact').textContent = el.fact;
+// Info card for anything already discovered (tap it on the bench, in the
+// Encyclopedia or on the periodic table).
+function showPTDetail(id) {
+  const el = E[id];
+  if (!el) return;
+  const pe = PERIODIC_ELEMENTS[id];
+  const tierName = { atom: 'Element', molecule: 'Molecule', compound: 'Compound', danger: 'Danger Zone' }[isDangerEl(el) ? 'danger' : el.tier] || 'Discovery';
 
-  if (isDanger) {
-    overlay.className = 'discovery-overlay danger-overlay';
-    card.className = 'discovery-card danger-card';
-    cat.className = 'disc-category danger';
-    cat.innerHTML = icon('skull') + ' DANGER ZONE';
-    formula.className = 'disc-formula danger';
-    factBox.className = 'disc-fact-box danger';
-    factLabel.className = 'disc-fact-label danger';
-    factLabel.innerHTML = icon('radiation') + ' Hazard Report';
-    btn.className = 'disc-btn danger';
-    btn.textContent = 'Noted. Don\'t try this at home.';
-  } else {
-    overlay.className = 'discovery-overlay';
-    card.className = 'discovery-card';
-    cat.className = 'disc-category normal';
-    cat.innerHTML = icon('sparkle') + ' New Discovery!';
-    formula.className = 'disc-formula normal';
-    factBox.className = 'disc-fact-box normal';
-    factLabel.className = 'disc-fact-label normal';
-    factLabel.innerHTML = icon('brain') + ' Science Fact';
-    btn.className = 'disc-btn normal';
-    btn.textContent = 'Back to the Lab';
+  let extraHtml = '';
+  if (el.tier !== 'atom') {
+    const recipes = REACTIONS_RAW.filter(([, r]) => r === id)
+      .map(([pair]) => pair.map(p => E[p]?.symbol || p).join(' + '));
+    if (recipes.length) {
+      extraHtml = `<div class="disc-recipe"><div class="disc-recipe-label">${icon('flask')} Combined in the Lab from</div>
+        <div class="disc-recipe-list">${recipes.map(escapeHtml).join('<br>')}</div></div>`;
+    }
   }
 
-  overlay.classList.add('show');
+  openCard(el, {
+    reaction: pe ? `#${pe.num} · ${pe.mass} u · ${CATEGORIES[pe.cat] || pe.cat}` : (el.sub || ''),
+    categoryHtml: icon(isDangerEl(el) ? 'skull' : el.tier === 'atom' ? 'atom' : 'flask') + ' ' + tierName,
+    button: 'Close',
+    extraHtml,
+  });
 }
-
-function closeDiscovery() {
-  document.getElementById('discoveryOverlay').classList.remove('show');
-}
-
-// ═══════════════════════════════════════════════════════
 
 // ═══════════════════════════════════════════════════════
 // COUNTS
 // ═══════════════════════════════════════════════════════
 function updateCounts() {
-  const nonStarter = [...discovered].filter(id => !STARTER_ATOMS.includes(id));
-  const dangerCount = nonStarter.filter(id => E[id] && (E[id].danger || E[id].tier === 'danger')).length;
-  const normalCount = nonStarter.length - dangerCount;
-  document.getElementById('discCount').textContent = normalCount;
-  document.getElementById('dangerCount').textContent = dangerCount;
+  const found = [...discovered].filter(id => E[id] && !STARTER_ATOMS.includes(id));
+  const dangerCount = found.filter(id => isDangerEl(E[id])).length;
+  $('discCount').textContent = found.length - dangerCount;
+  $('dangerCount').textContent = dangerCount;
+  renderCollectionProgress();
+}
+
+// Completion across everything discoverable, not just the periodic table.
+function renderCollectionProgress() {
+  const all = Object.keys(E);
+  const found = all.filter(id => discovered.has(id)).length;
+  $('encycloProgFill').style.width = (all.length ? found / all.length * 100 : 0) + '%';
+  $('encycloProgCount').textContent = `${found} / ${all.length} found`;
 }
 
 // ═══════════════════════════════════════════════════════
 // CONFETTI
 // ═══════════════════════════════════════════════════════
+const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 function spawnConfetti() {
+  if (reducedMotion) return;
   const colors = ['#FF6B35','#FFD23F','#00E5B0','#4D9FFF','#FF6B9D','#FFFFFF','#44FF91'];
   for (let i = 0; i < 55; i++) {
     const c = document.createElement('div');
     c.className = 'confetti-piece';
-    const size = 5+Math.random()*8;
+    const size = 5 + Math.random() * 8;
     c.style.cssText = `left:${10+Math.random()*80}vw;top:-10px;background:${colors[Math.floor(Math.random()*colors.length)]};--dur:${1.2+Math.random()*1.6}s;--delay:${Math.random()*0.5}s;width:${size}px;height:${size}px;border-radius:${Math.random()>0.5?'50%':'2px'}`;
     document.body.appendChild(c);
-    setTimeout(()=>c.remove(), 3200);
+    setTimeout(() => c.remove(), 3200);
   }
 }
 
 function spawnDangerConfetti() {
+  if (reducedMotion) return;
   const symbols = ['skull','biohazard','warning','radiation','fire','boom'];
   for (let i = 0; i < 30; i++) {
     const c = document.createElement('div');
@@ -2386,379 +2564,310 @@ function spawnDangerConfetti() {
     c.style.cssText = `left:${5+Math.random()*90}vw;top:-10px;font-size:${14+Math.random()*10}px;--dur:${1.4+Math.random()*1.8}s;--delay:${Math.random()*0.6}s;background:transparent;color:var(--danger)`;
     c.innerHTML = icon(symbols[Math.floor(Math.random()*symbols.length)]);
     document.body.appendChild(c);
-    setTimeout(()=>c.remove(), 3500);
+    setTimeout(() => c.remove(), 3500);
   }
 }
 
 // ═══════════════════════════════════════════════════════
-// PROF GIZMO
+// DR. ROCKET — reacts to what you make, and gives hints
 // ═══════════════════════════════════════════════════════
-
 let gizmoTimeout = null;
-let gizmoIdleInterval = null;
-let lastDiscoveryTime = Date.now();
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 
-const GIZMO_IMAGES = {
-  idle:    '/images/dr-rocket.png',
-  excited: '/images/dr-rocket.png',
-  mega:    '/images/dr-rocket.png',
-  worried: '/images/dr-rocket.png',
-  panic:   '/images/dr-rocket.png',
-  shrug:   '/images/dr-rocket.png',
-  unlock:  '/images/dr-rocket.png',
-};
-// Preload all images
-Object.values(new Set(Object.values(GIZMO_IMAGES))).forEach(src => { const i = new Image(); i.src = src; });
+function gizmoSpeak(text, state, isDangerText, ms) {
+  const el = $('gizmo');
+  const bubble = $('gizmoBubble');
+  clearTimeout(gizmoTimeout);
 
-function gizmoSpeak(text, state, isDangerText) {
-  const el = document.getElementById('gizmo');
-  const bubble = document.getElementById('gizmoBubble');
-  const img = document.getElementById('gizmoImg');
-
-  // Clear pending timers
-  if (gizmoTimeout) clearTimeout(gizmoTimeout);
-
-  // Set state + swap image
   el.className = 'gizmo ' + state;
-  img.src = GIZMO_IMAGES[state] || GIZMO_IMAGES.idle;
   bubble.className = 'gizmo-bubble show' + (isDangerText ? ' danger-bubble-text' : '');
   bubble.textContent = text;
 
-  // Auto-hide bubble after a while
-  const dur = state === 'panic' ? 8000 : state === 'worried' ? 7000 : 6000;
+  const dur = ms || (state === 'panic' ? 8000 : state === 'worried' ? 7000 : 6000);
   gizmoTimeout = setTimeout(() => {
     bubble.classList.remove('show');
-    setTimeout(() => {
-      el.className = 'gizmo idle';
-      document.getElementById('gizmoImg').src = GIZMO_IMAGES.idle;
-    }, 300);
+    setTimeout(() => { el.className = 'gizmo idle'; }, 300);
   }, dur);
 }
 
-function gizmoReact(resultId, isDanger) {
-  if (isDanger) {
+function gizmoReact(resultId, danger) {
+  if (danger) {
     const line = GIZMO_LINES.danger[resultId] || GIZMO_LINES.danger.default;
-    const isPanic = resultId === 'MUSTARD_GAS' || resultId === 'NITROGLYCERIN' || resultId === 'TNT';
-    gizmoSpeak(line, isPanic ? 'panic' : 'worried', true);
+    gizmoSpeak(line, PANIC_IDS.includes(resultId) ? 'panic' : 'worried', true);
   } else {
     const line = GIZMO_LINES.normal[resultId] || `You made ${E[resultId]?.name}! Excellent work.`;
-    const isMega = ['LIFE','OCEAN','PHOTOSYNTHESIS','ATMOSPHERE'].includes(resultId);
-    gizmoSpeak(line, isMega ? 'mega' : 'excited', false);
+    gizmoSpeak(line, MEGA_IDS.includes(resultId) ? 'mega' : 'excited', false);
   }
 }
 
-function gizmoNoReaction() {
-  const lines = GIZMO_LINES.no_reaction;
-  const line = lines[Math.floor(Math.random() * lines.length)];
-  gizmoSpeak(line, 'shrug', false);
+function gizmoNoReaction() { gizmoSpeak(pick(GIZMO_LINES.no_reaction), 'shrug', false, 3500); }
+function gizmoUnlock() { gizmoSpeak(pick(GIZMO_LINES.unlock), 'excited', false); }
+
+// Names alone are ambiguous (Oxygen vs Oxygen Gas) and tray tiles lead with
+// the symbol, so a hint names the exact reactant both ways.
+function hintName(id) {
+  const e = E[id];
+  return e ? `${e.name} (${e.symbol})` : id;
 }
-
-function gizmoUnlock() {
-  const lines = GIZMO_LINES.unlock;
-  document.getElementById('gizmoImg').src = GIZMO_IMAGES.unlock;
-  gizmoSpeak(lines[Math.floor(Math.random()*lines.length)], 'excited', false);
-}
-
-// Idle chatter every 18s + hint system
-function startGizmoIdle() {
-  gizmoIdleInterval = setInterval(() => {
-    const bubble = document.getElementById('gizmoBubble');
-    if (bubble.classList.contains('show')) return; // don't interrupt
-
-    // Hint system: if no discovery in 60s, suggest a valid combo
-    if (Date.now() - lastDiscoveryTime > 60000) {
-      const hint = findHint();
-      if (hint) {
-        const a = E[hint.pair[0]], b = E[hint.pair[1]];
-        gizmoSpeak(`Psst... try combining ${a?.name||hint.pair[0]} with ${b?.name||hint.pair[1]}...`, 'idle', false);
-        lastDiscoveryTime = Date.now(); // reset so we don't spam hints
-        return;
-      }
-    }
-
-    const lines = GIZMO_LINES.idle;
-    const line = lines[Math.floor(Math.random()*lines.length)];
-    bubble.className = 'gizmo-bubble show';
-    bubble.textContent = line;
-    setTimeout(() => bubble.classList.remove('show'), 3000);
-  }, 18000);
-}
-
-// ── Tap Gizmo for hint (3/day) ──
-function getHintCount() {
-  const data = JSON.parse(localStorage.getItem('eureka_hints') || '{}');
-  const today = new Date().toISOString().slice(0, 10);
-  if (data.date !== today) return { date: today, count: 0 };
-  return data;
-}
-function useHint() {
-  const data = getHintCount();
-  data.count++;
-  localStorage.setItem('eureka_hints', JSON.stringify(data));
-}
-
-document.getElementById('gizmo').addEventListener('click', () => {
-  const { count } = getHintCount();
-  if (count >= 3) {
-    gizmoSpeak("I'm all out of hints for today! Come back tomorrow.", 'shrug', false);
-    return;
-  }
-  const hint = findHint();
-  if (!hint) {
-    gizmoSpeak("I've got nothing... you've discovered everything I can think of!", 'shrug', false);
-    return;
-  }
-  const a = E[hint.pair[0]], b = E[hint.pair[1]];
-  useHint();
-  const remaining = 3 - getHintCount().count;
-  gizmoSpeak(`Try combining ${a?.name||hint.pair[0]} with ${b?.name||hint.pair[1]}... ${remaining > 0 ? `(${remaining} hint${remaining===1?'':'s'} left today)` : '(last hint today!)'}`, 'excited', false);
-});
 
 function findHint() {
   const hints = [];
   for (const [pair, result] of REACTIONS_RAW) {
-    if (discovered.has(result)) continue;
-    if (E[result]?.danger || E[result]?.tier === 'danger') continue; // never spoil danger
-    if (pair.every(id => discovered.has(id))) {
-      hints.push({ pair, result });
-    }
+    if (discovered.has(result) || isDangerEl(E[result])) continue;      // never spoil danger
+    if (pair.every(id => discovered.has(id) && !pendingUnlocks.has(id))) hints.push(pair);
   }
-  if (hints.length === 0) return null;
-  return hints[Math.floor(Math.random() * hints.length)];
+  return hints.length ? pick(hints) : null;
 }
 
+const anyDialogOpen = () => !!document.querySelector('.discovery-overlay.show, .save-overlay.show, .report-overlay.show');
+
+// Quiet chatter while you're in the Lab; after a minute with no discovery it
+// turns into a free nudge.
+function startGizmoIdle() {
+  setInterval(() => {
+    if (currentMode !== 'lab' || document.hidden || anyDialogOpen()) return;
+    if ($('gizmoBubble').classList.contains('show')) return;
+
+    if (Date.now() - lastDiscoveryTime > 60000) {
+      const pair = findHint();
+      if (pair) {
+        gizmoSpeak(`Psst... try combining ${hintName(pair[0])} with ${hintName(pair[1])}...`, 'idle', false, 8000);
+        lastDiscoveryTime = Date.now();
+        return;
+      }
+    }
+    gizmoSpeak(pick(GIZMO_LINES.idle), 'idle', false, 4000);
+  }, 30000);
+}
+
+// Tap Dr. Rocket for a hint — three a day.
+const HINTS_PER_DAY = 3;
+function hintsUsedToday() {
+  const d = new Date();
+  const today = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;      // the player's own day
+  let data = {};
+  try { data = JSON.parse(store.get('eureka_hints') || '{}') || {}; } catch (e) {}
+  return data.date === today ? { date: today, count: data.count | 0 } : { date: today, count: 0 };
+}
+
+$('gizmo').addEventListener('click', () => {
+  const used = hintsUsedToday();
+  if (used.count >= HINTS_PER_DAY) {
+    gizmoSpeak("I'm all out of hints for today! Come back tomorrow.", 'shrug', false);
+    return;
+  }
+  const pair = findHint();
+  if (!pair) {
+    gizmoSpeak(discovered.size >= Object.keys(E).length
+      ? "I've got nothing... you've discovered everything!"
+      : "I'm stumped. Try the Periodic quizzes to unlock more elements.", 'shrug', false);
+    return;
+  }
+  used.count++;
+  store.set('eureka_hints', JSON.stringify(used));
+  const left = HINTS_PER_DAY - used.count;
+  gizmoSpeak(`Try combining ${hintName(pair[0])} with ${hintName(pair[1])}... ${left > 0 ? `(${left} hint${left === 1 ? '' : 's'} left today)` : '(last hint today!)'}`, 'excited', false, 9000);
+  lastDiscoveryTime = Date.now();
+});
 
 function lighten(hex) {
-  try {
-    const r=parseInt(hex.slice(1,3),16), g=parseInt(hex.slice(3,5),16), b=parseInt(hex.slice(5,7),16);
-    return `rgb(${Math.min(255,r+55)},${Math.min(255,g+55)},${Math.min(255,b+55)})`;
-  } catch(e) { return hex; }
+  const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+  if ([r, g, b].some(Number.isNaN)) return hex;
+  return `rgb(${Math.min(255,r+55)},${Math.min(255,g+55)},${Math.min(255,b+55)})`;
 }
 
 // ═══════════════════════════════════════════════════════
-// CLOUD SAVE / LOAD
+// DIALOG HELPERS
 // ═══════════════════════════════════════════════════════
-let currentSaveCode = localStorage.getItem('eureka_save_code') || null;
+function openDialog(id, closer) {
+  const o = $(id);
+  if (o.classList.contains('show')) return;
+  o.classList.add('show');
+  pushBack(closer);
+}
+function closeDialog(id, closer) {
+  const o = $(id);
+  if (!o.classList.contains('show')) return;
+  closer();
+  popBack(closer);
+}
 
+// In-app replacement for confirm(). Resolves true/false.
+function askConfirm({ title, body, ok = 'OK', cancel = 'Cancel', destructive = false }) {
+  return new Promise(resolve => {
+    const overlay = $('confirmOverlay');
+    $('confirmTitle').textContent = title;
+    $('confirmBody').textContent = body;
+    const okBtn = $('confirmOk'), cancelBtn = $('confirmCancel');
+    okBtn.textContent = ok;
+    okBtn.className = 'save-btn ' + (destructive ? 'destructive' : 'primary');
+    cancelBtn.textContent = cancel;
+
+    let done = false;
+    const hide = () => { overlay.classList.remove('show'); if (!done) { done = true; resolve(false); } };
+    const finish = result => {
+      if (done) return;
+      done = true;
+      resolve(result);
+      overlay.classList.remove('show');
+      popBack(hide);
+    };
+    okBtn.onclick = () => finish(true);
+    cancelBtn.onclick = () => finish(false);
+    overlay.onclick = e => { if (e.target === overlay) finish(false); };
+    overlay.classList.add('show');
+    pushBack(hide);
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+// CLOUD SYNC — an anonymous 8-character code, no account
+// ═══════════════════════════════════════════════════════
+let currentSaveCode = store.get('eureka_save_code');
+
+function setSaveStatus(text, cls) {
+  const s = $('saveStatus');
+  s.className = 'save-status' + (cls ? ' ' + cls : '');
+  s.textContent = text;
+}
+function showSaveCode() {
+  $('saveCodeDisplay').textContent = currentSaveCode || '—';
+  $('saveCodeHint').textContent = currentSaveCode
+    ? 'Your save code — write it down! Progress now backs up automatically.'
+    : 'Tap Save to get a code';
+}
+
+const hideSaveOverlay = () => $('saveOverlay').classList.remove('show');
 function showSaveModal() {
-  const display = document.getElementById('saveCodeDisplay');
-  const hint = document.getElementById('saveCodeHint');
-  document.getElementById('saveStatus').textContent = '';
-  document.getElementById('loadCodeInput').value = '';
-  if (currentSaveCode) {
-    display.textContent = currentSaveCode;
-    hint.textContent = 'Your save code — write it down!';
-  } else {
-    display.textContent = '—';
-    hint.textContent = 'Hit Save to get a code';
-  }
-  document.getElementById('saveOverlay').classList.add('show');
+  setSaveStatus('');
+  $('loadCodeInput').value = '';
+  showSaveCode();
+  openDialog('saveOverlay', hideSaveOverlay);
 }
+function hideSaveModal() { closeDialog('saveOverlay', hideSaveOverlay); }
 
-function hideSaveModal() {
-  document.getElementById('saveOverlay').classList.remove('show');
+async function postSave() {
+  const res = await fetch(api('/api/save'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: currentSaveCode, discovered: [...discovered] })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Save failed');
+  return data;
 }
 
 async function cloudSave() {
-  const status = document.getElementById('saveStatus');
-  status.className = 'save-status';
-  status.textContent = 'Saving...';
+  const btn = $('saveBtn');
+  btn.disabled = true;
+  setSaveStatus('Saving...');
   try {
-    const res = await fetch('/api/save', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: currentSaveCode, discovered: [...discovered] })
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Save failed');
+    let data;
+    try {
+      data = await postSave();
+    } catch (err) {
+      // The code this device remembers no longer exists on the server: start a fresh one.
+      if (currentSaveCode && /not found/i.test(err.message)) { currentSaveCode = null; data = await postSave(); }
+      else throw err;
+    }
     currentSaveCode = data.code;
-    localStorage.setItem('eureka_save_code', currentSaveCode);
-    document.getElementById('saveCodeDisplay').textContent = currentSaveCode;
-    document.getElementById('saveCodeHint').textContent = 'Your save code — write it down!';
-    status.className = 'save-status ok';
-    status.textContent = 'Saved!';
+    store.set('eureka_save_code', currentSaveCode);
+    showSaveCode();
+    setSaveStatus('Saved!', 'ok');
   } catch (err) {
-    status.className = 'save-status err';
-    status.textContent = err.message;
+    setSaveStatus(navigator.onLine === false ? "You're offline — try again when you're connected." : (err.message || 'Save failed'), 'err');
   }
+  btn.disabled = false;
+}
+
+// Once a code exists, keep the cloud copy current without being asked.
+let cloudSaveTimer = null;
+function queueCloudSave() {
+  if (!ONLINE || !currentSaveCode) return;
+  clearTimeout(cloudSaveTimer);
+  cloudSaveTimer = setTimeout(() => { postSave().catch(() => {}); }, 5000);
 }
 
 async function cloudLoad() {
-  const code = document.getElementById('loadCodeInput').value.trim().toUpperCase();
-  const status = document.getElementById('saveStatus');
-  if (!code || code.length < 6) {
-    status.className = 'save-status err';
-    status.textContent = 'Enter a valid save code';
+  const code = $('loadCodeInput').value.trim().toUpperCase();
+  if (!/^[0-9A-F]{8}$/.test(code)) {
+    setSaveStatus('Save codes are 8 characters, using 0-9 and A-F', 'err');
     return;
   }
-  status.className = 'save-status';
-  status.textContent = 'Loading...';
+  const btn = $('loadBtn');
+  btn.disabled = true;
+  setSaveStatus('Loading...');
   try {
-    const res = await fetch('/api/load/' + encodeURIComponent(code));
-    const data = await res.json();
+    const res = await fetch(api('/api/load/' + encodeURIComponent(code)));
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Load failed');
-    discovered = new Set(data.discovered);
-    STARTER_ATOMS.forEach(a => discovered.add(a));
-    saveState();
+
+    // Merge, never replace: loading a code can only add to what's on this device.
+    const before = discovered.size;
+    (Array.isArray(data.discovered) ? data.discovered : []).forEach(id => { if (E[id]) discovered.add(id); });
+    applyUnlockRules();
+    const added = discovered.size - before;
+
     currentSaveCode = code;
-    localStorage.setItem('eureka_save_code', code);
-    document.getElementById('saveCodeDisplay').textContent = code;
-    document.getElementById('saveCodeHint').textContent = 'Your save code — write it down!';
+    store.set('eureka_save_code', code);
+    saveState();
+    showSaveCode();
     renderTray();
     updateCounts();
-    clearCanvas();
-    status.className = 'save-status ok';
-    status.textContent = 'Loaded! ' + data.discovered.length + ' elements restored.';
+    setSaveStatus(added ? `Loaded! ${added} new discover${added === 1 ? 'y' : 'ies'} added.` : 'Loaded — this device was already up to date.', 'ok');
   } catch (err) {
-    status.className = 'save-status err';
-    status.textContent = err.message;
+    setSaveStatus(navigator.onLine === false ? "You're offline — try again when you're connected." : (err.message || 'Load failed'), 'err');
   }
-}
-
-function clearCanvas() {
-  canvasEls.forEach(e=>e.domEl.remove());
-  canvasEls = [];
-  updateHint();
-}
-
-function updateHint() {
-  document.getElementById('canvasHint').style.opacity = canvasEls.length === 0 ? '1' : '0';
+  btn.disabled = false;
 }
 
 // ═══════════════════════════════════════════════════════
-// VOICE BUG REPORT [ticket-462]
+// REPORT A BUG OR IDEA [ticket-462]
 // ═══════════════════════════════════════════════════════
-const SpeechRecog = window.SpeechRecognition || window.webkitSpeechRecognition;
-let reportRecognition = null;
-let reportHoldTimer = null;
-
-function initReportBtn() {
-  const btn = document.getElementById('reportBtn');
-  if (!SpeechRecog) {
-    // No speech API — tap opens text modal
-    btn.addEventListener('click', showReport);
-    btn.addEventListener('touchend', e => { e.preventDefault(); showReport(); });
-    return;
-  }
-
-  // Hold to record, release to submit
-  const startRec = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    reportHoldTimer = setTimeout(() => {
-      reportHoldTimer = null;
-      beginVoiceCapture(btn);
-    }, 300);
-  };
-  const endRec = (e) => {
-    e.preventDefault();
-    if (reportHoldTimer) {
-      clearTimeout(reportHoldTimer);
-      reportHoldTimer = null;
-      showReport(); // short tap = text fallback
-      return;
-    }
-    stopVoiceCapture();
-  };
-
-  btn.addEventListener('mousedown', startRec);
-  btn.addEventListener('mouseup', endRec);
-  btn.addEventListener('touchstart', startRec, {passive:false});
-  btn.addEventListener('touchend', endRec, {passive:false});
-}
-
-function beginVoiceCapture(btn) {
-  btn.classList.add('recording');
-  btn.innerHTML = icon('mic');
-  reportRecognition = new SpeechRecog();
-  reportRecognition.continuous = false;
-  reportRecognition.interimResults = false;
-  reportRecognition.lang = 'en-US';
-
-  reportRecognition.onresult = (e) => {
-    const transcript = e.results[0][0].transcript;
-    btn.classList.remove('recording');
-    submitReport(transcript, btn);
-  };
-  reportRecognition.onerror = (e) => {
-    btn.classList.remove('recording');
-    btn.innerHTML = icon('bug');
-    if (e.error === 'not-allowed') showReport(); // fallback to text
-  };
-  reportRecognition.onend = () => {
-    if (btn.classList.contains('recording')) {
-      btn.classList.remove('recording');
-      btn.innerHTML = icon('bug');
-    }
-  };
-  reportRecognition.start();
-}
-
-function stopVoiceCapture() {
-  if (reportRecognition) {
-    try { reportRecognition.stop(); } catch(e) {}
-  }
-}
-
+const hideReportOverlay = () => $('reportOverlay').classList.remove('show');
 function showReport() {
-  document.getElementById('reportText').value = '';
-  document.getElementById('reportStatus').textContent = '';
-  document.getElementById('reportOverlay').classList.add('show');
+  $('reportText').value = '';
+  $('reportStatus').textContent = '';
+  $('reportSend').disabled = false;
+  openDialog('reportOverlay', hideReportOverlay);
 }
-function hideReport() {
-  document.getElementById('reportOverlay').classList.remove('show');
-}
+function hideReport() { closeDialog('reportOverlay', hideReportOverlay); }
 
 async function submitTextReport() {
-  const text = document.getElementById('reportText').value.trim();
+  const text = $('reportText').value.trim();
   if (!text) return;
-  const status = document.getElementById('reportStatus');
+  const status = $('reportStatus');
+  const btn = $('reportSend');
+  btn.disabled = true;
   status.className = 'save-status';
   status.textContent = 'Sending...';
   try {
-    await sendReport(text);
+    const isBug = ['bug','broken',"doesn't work",'not working',"can't","won't",'error','crash','wrong','fail']
+      .some(w => text.toLowerCase().includes(w));
+    const res = await fetch(api('/api/report'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text,
+        ticket_type: isBug ? 'bug' : 'feature',
+        meta: {
+          version: APP_VERSION + (IS_NATIVE ? ' (app)' : ' (web)'),
+          discovered: discovered.size,
+          browser: navigator.userAgent,
+          screen: `${screen.width}x${screen.height}`,
+          timestamp: new Date().toISOString(),
+        }
+      })
+    });
+    if (!res.ok) throw new Error('Could not send the report');
     status.className = 'save-status ok';
-    status.textContent = 'Sent! Thank you!';
-    setTimeout(hideReport, 1500);
-  } catch(err) {
+    status.textContent = 'Sent — thank you!';
+    setTimeout(hideReport, 1400);
+  } catch (err) {
     status.className = 'save-status err';
-    status.textContent = err.message;
+    status.textContent = navigator.onLine === false ? "You're offline — try again when you're connected." : 'Could not send the report. Please try again.';
+    btn.disabled = false;
   }
-}
-
-async function submitReport(transcript, btn) {
-  btn.classList.add('sending');
-  btn.innerHTML = icon('hourglass');
-  try {
-    await sendReport(transcript);
-    btn.classList.remove('sending');
-    btn.classList.add('done');
-    btn.innerHTML = icon('check');
-    setTimeout(() => { btn.classList.remove('done'); btn.innerHTML = icon('bug'); }, 2500);
-  } catch(err) {
-    btn.classList.remove('sending');
-    btn.innerHTML = icon('bug');
-  }
-}
-
-async function sendReport(text) {
-  const bugWords = ['bug','broken','doesn\'t work','not working','can\'t','won\'t','error','crash','wrong','fail'];
-  const isBug = bugWords.some(w => text.toLowerCase().includes(w));
-  const res = await fetch('/api/report', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      text,
-      ticket_type: isBug ? 'bug' : 'feature',
-      meta: {
-        discovered: discovered.size,
-        browser: navigator.userAgent,
-        screen: `${screen.width}x${screen.height}`,
-        timestamp: new Date().toISOString(),
-      }
-    })
-  });
-  if (!res.ok) throw new Error('Failed to send report');
 }
 
 // ═══════════════════════════════════════════════════════
@@ -2766,272 +2875,179 @@ async function sendReport(text) {
 // ═══════════════════════════════════════════════════════
 let currentMode = 'lab';
 
-function switchMode(mode) {
+function setMode(mode) {
   currentMode = mode;
   document.querySelectorAll('.mode-container').forEach(c => c.classList.remove('active'));
-  document.querySelectorAll('.bottom-nav-item').forEach(n => n.classList.remove('active'));
-  document.getElementById('mode-'+mode).classList.add('active');
-  document.getElementById('nav-'+mode).classList.add('active');
+  document.querySelectorAll('.bottom-nav-item').forEach(n => {
+    n.classList.remove('active');
+    n.removeAttribute('aria-current');
+  });
+  $('mode-' + mode).classList.add('active');
+  $('nav-' + mode).classList.add('active');
+  $('nav-' + mode).setAttribute('aria-current', 'page');
+  hideTrayTip();
 
+  if (mode === 'lab') updateTrayScrollable();
   if (mode === 'periodic') pRenderCurrentTab();
   if (mode === 'encyclo') renderEncycloMode();
   if (mode === 'settings') renderSettings();
 }
 
-function renderSettings() {
-  document.getElementById('settingsDiscTotal').textContent = discovered.size;
-  const atomCount = [...discovered].filter(id => E[id] && E[id].tier === 'atom').length;
-  document.getElementById('settingsAtomCount').textContent = atomCount;
-  document.getElementById('settingsPeriodicScore').textContent = periodicScore;
-  document.getElementById('settingsMusicBtn').innerHTML = icon(musicPlaying ? 'soundon' : 'soundoff');
+// The Lab is home: Back from any other mode returns to it.
+const backToLab = () => setMode('lab');
+function switchMode(mode) {
+  if (mode === currentMode) return;
+  const wasLab = currentMode === 'lab';
+  setMode(mode);
+  if (wasLab) pushBack(backToLab);
+  else if (mode === 'lab') popBack(backToLab);
 }
 
-function confirmReset() {
-  if (confirm('Are you sure? This will erase ALL progress — Lab discoveries, Periodic score, everything.')) {
-    if (confirm('Really? Last chance. This cannot be undone.')) {
-      localStorage.removeItem('eureka_v2');
-      localStorage.removeItem('eureka_save_code');
-      localStorage.removeItem('eureka_hints');
-      localStorage.removeItem('eureka_music');
-      localStorage.removeItem('eureka_periodic_score');
-      localStorage.removeItem('periodic_v1');
-      location.reload();
-    }
-  }
+function openEncyclo(filter) {
+  encycloFilter = filter;
+  document.querySelectorAll('.encyclo-filter-tab').forEach(tab => tab.classList.toggle('active', tab.dataset.filter === filter));
+  if (currentMode === 'encyclo') renderEncycloGrid(); else switchMode('encyclo');
+}
+
+function renderSettings() {
+  $('settingsDiscTotal').textContent = [...discovered].filter(id => E[id]).length;
+  $('settingsAtomCount').textContent = [...discovered].filter(id => E[id] && E[id].tier === 'atom').length;
+  $('settingsPeriodicScore').textContent = periodicScore;
+  syncSoundUI();
+}
+
+async function confirmReset() {
+  const ok = await askConfirm({
+    title: 'Reset all progress?',
+    body: 'This erases every discovery and your quiz score on this device. It cannot be undone.',
+    ok: 'Erase everything', destructive: true,
+  });
+  if (!ok) return;
+  clearTimeout(cloudSaveTimer);
+  ['eureka_v2','eureka_save_code','eureka_hints','eureka_music','eureka_sfx','eureka_periodic_score',
+   'eureka_push_asked','eureka_push_subscribed','periodic_v1'].forEach(store.del);
+  location.replace(location.pathname);
 }
 
 // ═══════════════════════════════════════════════════════
-// PERIODIC TABLE MODE
+// ENCYCLOPEDIA
 // ═══════════════════════════════════════════════════════
 let encycloFilter = 'all';
 let encycloSearchText = '';
 let encycloSearchTimeout = null;
 
+$('encycloSearch').addEventListener('input', function() {
+  $('encycloSearchClear').classList.toggle('visible', this.value.length > 0);
+  clearTimeout(encycloSearchTimeout);
+  encycloSearchTimeout = setTimeout(() => {
+    encycloSearchText = this.value.trim().toLowerCase();
+    renderEncycloGrid();
+  }, 120);
+});
+$('encycloSearch').addEventListener('keydown', function(e) { if (e.key === 'Enter') this.blur(); });
+
 function renderEncycloMode() {
-  // Legend
-  const legend = document.getElementById('ptLegend');
-  legend.innerHTML = '';
-  Object.entries(CAT_COLORS).forEach(([key,color]) => {
-    legend.innerHTML += `<div class="p-cat-dot"><div class="p-cat-swatch" style="background:${color}"></div>${key}</div>`;
-  });
-
-  // Count
-  const totalPT = PT_LAYOUT.length;
-  const foundPT = PT_LAYOUT.filter(([sym]) => discovered.has(sym)).length;
-  document.getElementById('ptDiscCount').textContent = `${foundPT} / ${totalPT} discovered`;
-
-  // Wire up search input if not already wired
-  const searchInput = document.getElementById('encycloSearch');
-  if (searchInput && !searchInput._wired) {
-    searchInput._wired = true;
-    searchInput.addEventListener('input', function() {
-      const clearBtn = document.getElementById('encycloSearchClear');
-      if (clearBtn) clearBtn.classList.toggle('visible', this.value.length > 0);
-      clearTimeout(encycloSearchTimeout);
-      encycloSearchTimeout = setTimeout(() => {
-        encycloSearchText = this.value.trim().toLowerCase();
-        renderEncycloGrid();
-      }, 120);
-    });
-  }
-
+  renderCollectionProgress();
   renderEncycloGrid();
+}
+
+// The periodic table: discovered elements are coloured by family and open
+// their card; the rest are blanks to be filled in.
+function periodicTableHtml() {
+  const map = {};
+  PT_LAYOUT.forEach(([sym, col, row]) => { map[`${col},${row}`] = sym; });
+  let html = '';
+  for (let r = 1; r <= 7; r++) {
+    for (let c = 1; c <= 18; c++) {
+      const sym = map[`${c},${r}`];
+      if (!sym) { html += '<div></div>'; continue; }
+      const pe = PERIODIC_ELEMENTS[sym];
+      if (E[sym] && pe && discovered.has(sym)) {
+        const catColor = CAT_COLORS[pe.cat] || '#666';
+        html += `<div class="pt-cell unlocked" role="button" aria-label="${escapeHtml(E[sym].name)}" style="background:${catColor};color:white;--cat-color:${catColor}40" onclick="showPTDetail('${sym}')"><span class="pt-num">${pe.num}</span><span class="pt-sym">${sym}</span></div>`;
+      } else {
+        html += '<div class="pt-cell locked"></div>';
+      }
+    }
+  }
+  return html;
 }
 
 function renderEncycloGrid() {
   const query = encycloSearchText;
   const filter = encycloFilter;
-  const showAtoms = filter === 'all' || filter === 'atom';
-  const showMolecules = filter === 'all' || filter === 'molecule';
-  const showCompounds = filter === 'all' || filter === 'compound';
-  const showDanger = filter === 'all' || filter === 'danger';
+  const show = key => filter === 'all' || filter === key;
+  const byTier = test => Object.values(E).filter(test).map(e => e.id);
 
-  // Periodic table grid — only show when atoms are visible and no text search
-  const grid = document.getElementById('ptMainGrid');
-  const legendEl = document.getElementById('ptLegend');
-  if (showAtoms && !query) {
-    grid.style.display = '';
-    legendEl.style.display = '';
-    grid.innerHTML = '';
-    const map = {};
-    PT_LAYOUT.forEach(([sym,col,row]) => { map[`${col},${row}`] = sym; });
-    for (let r = 1; r <= 7; r++) {
-      for (let c = 1; c <= 18; c++) {
-        const sym = map[`${c},${r}`];
-        if (!sym) { grid.innerHTML += '<div></div>'; continue; }
-        const el = E[sym];
-        const pe = PERIODIC_ELEMENTS[sym];
-        const unlocked = el && discovered.has(sym);
-        if (unlocked && pe) {
-          const catColor = CAT_COLORS[pe.cat] || '#666';
-          grid.innerHTML += `<div class="pt-cell unlocked" style="background:${catColor};color:white;--cat-color:${catColor}40" onclick="showPTDetail('${sym}')">
-            <span class="pt-num">${pe.num}</span><span class="pt-sym">${sym}</span></div>`;
-        } else {
-          grid.innerHTML += '<div class="pt-cell locked"></div>';
-        }
-      }
-    }
-  } else if (showAtoms && query) {
-    // When searching with atom filter, show atoms as a flat grid instead of periodic table
-    grid.style.display = 'none';
-    legendEl.style.display = 'none';
-  } else {
-    grid.style.display = 'none';
-    legendEl.style.display = 'none';
+  // Periodic table + its legend: only when browsing elements, not searching.
+  const tableVisible = show('atom') && !query;
+  const grid = $('ptMainGrid'), legend = $('ptLegend'), heading = $('ptHeading');
+  grid.style.display = legend.style.display = heading.style.display = tableVisible ? '' : 'none';
+  if (tableVisible) {
+    const found = PT_LAYOUT.filter(([sym]) => discovered.has(sym)).length;
+    heading.innerHTML = `${icon('atom', 'lbl-ico')}Elements — ${found}/${PT_LAYOUT.length}`;
+    grid.innerHTML = periodicTableHtml();
+    legend.innerHTML = Object.entries(CAT_COLORS).map(([key, color]) =>
+      `<div class="p-cat-dot"><div class="p-cat-swatch" style="background:${color}"></div>${CATEGORIES[key] || key}</div>`).join('');
   }
 
-  // Build sections based on filter
-  const disc = document.getElementById('ptDiscoveries');
-  disc.innerHTML = '';
+  const sections = [];
+  if (show('atom') && query) sections.push({ label: 'Elements', ico: 'atom', ids: byTier(e => e.tier === 'atom') });
+  if (show('molecule')) sections.push({ label: 'Molecules', ico: 'flask', ids: byTier(e => e.tier === 'molecule' && !e.danger) });
+  if (show('compound')) sections.push({ label: 'Compounds', ico: 'globe', ids: byTier(e => e.tier === 'compound' && !e.danger) });
+  if (show('danger'))   sections.push({ label: 'Danger Zone', ico: 'skull', ids: byTier(isDangerEl), danger: true });
 
-  const allSections = [];
-
-  // When searching, also show matching atoms as a flat grid section
-  if (showAtoms && query) {
-    allSections.push({
-      label: 'Elements', ico: 'atom',
-      ids: Object.values(E).filter(e => e.tier === 'atom').map(e => e.id),
-      danger: false
+  let html = '';
+  let matches = 0;
+  sections.forEach(sec => {
+    // Searching only looks through what has been discovered.
+    const ids = !query ? sec.ids : sec.ids.filter(id => {
+      const el = E[id];
+      return discovered.has(id) && (el.name.toLowerCase().includes(query) || el.symbol.toLowerCase().includes(query));
     });
-  }
-
-  if (showMolecules) {
-    allSections.push({
-      label: 'Molecules', ico: 'flask',
-      ids: Object.values(E).filter(e => e.tier === 'molecule' && !e.danger).map(e => e.id)
-    });
-  }
-  if (showCompounds) {
-    allSections.push({
-      label: 'Compounds', ico: 'globe',
-      ids: Object.values(E).filter(e => e.tier === 'compound' && !e.danger).map(e => e.id)
-    });
-  }
-  if (showDanger) {
-    allSections.push({
-      label: 'Danger Zone', ico: 'skull',
-      ids: Object.values(E).filter(e => e.tier === 'danger' || e.danger).map(e => e.id),
-      danger: true
-    });
-  }
-
-  let totalVisible = 0;
-
-  allSections.forEach(sec => {
-    // Apply text search filter
-    let filteredIds = sec.ids;
-    if (query) {
-      filteredIds = sec.ids.filter(id => {
-        const el = E[id];
-        if (!el) return false;
-        const isDisc = discovered.has(id);
-        if (!isDisc) return false; // only search discovered items
-        const name = (el.name || '').toLowerCase();
-        const symbol = (el.symbol || '').toLowerCase();
-        const eid = (el.id || '').toLowerCase();
-        return name.includes(query) || symbol.includes(query) || eid.includes(query);
-      });
-    }
-
-    if (query && filteredIds.length === 0) return; // skip empty sections when searching
+    if (query && !ids.length) return;
+    matches += ids.length;
 
     const found = sec.ids.filter(id => discovered.has(id)).length;
-    const sectionLabel = query
-      ? `${sec.label} — ${filteredIds.length} match${filteredIds.length !== 1 ? 'es' : ''}`
-      : `${sec.label} — ${found}/${sec.ids.length}`;
-    disc.innerHTML += `<div class="disc-section-title${sec.danger ? ' danger-title' : ''}">${icon(sec.ico, 'lbl-ico')}${sectionLabel}</div>`;
+    const label = query ? `${sec.label} — ${ids.length} match${ids.length !== 1 ? 'es' : ''}` : `${sec.label} — ${found}/${sec.ids.length}`;
+    html += `<div class="disc-section-title${sec.danger ? ' danger-title' : ''}">${icon(sec.ico, 'lbl-ico')}${label}</div><div class="disc-grid">`;
 
-    let gridHtml = '<div class="disc-grid">';
-    const idsToShow = query ? filteredIds : sec.ids;
-    idsToShow.forEach(id => {
+    // Discovered first, so the locked ones don't bury what you've earned.
+    const ordered = query ? ids : ids.filter(id => discovered.has(id)).concat(ids.filter(id => !discovered.has(id)));
+    ordered.forEach(id => {
       const el = E[id];
-      const isDisc = discovered.has(id);
-      const isDanger = el.danger || el.tier === 'danger';
-      const bg = isDisc ? `radial-gradient(circle at 35% 35%, ${lighten(el.color)}, ${el.color})` : '';
-      const cls = (isDanger ? ' danger-grid-item' : '') + (!isDisc ? ' locked-grid-item' : '');
-      gridHtml += `<div class="disc-grid-item${cls}" data-id="${id}"${isDisc ? ` onclick="showPTDetail('${id}')"` : ''}>
-        <div class="disc-grid-bubble" style="background:${isDisc?bg:'rgba(255,255,255,0.04)'};color:${isDisc?el.tc:'transparent'};box-shadow:${isDisc?`0 2px 8px ${el.shadow}`:'none'}">
-          <span style="font-size:${el.symbol.length>5?'7px':el.symbol.length>3?'9px':'10px'};font-weight:900">${isDisc?el.symbol:''}</span>
-        </div>
-        <div class="disc-grid-name">${isDisc ? el.name : '???'}</div>
-      </div>`;
-      if (isDisc) totalVisible++;
+      if (!discovered.has(id)) {
+        html += `<div class="disc-grid-item locked-grid-item${isDangerEl(el) ? ' danger-grid-item' : ''}"><div class="disc-grid-bubble"></div><div class="disc-grid-name">???</div></div>`;
+        return;
+      }
+      const size = el.symbol.length > 5 ? 7 : el.symbol.length > 3 ? 9 : 10;
+      html += `<div class="disc-grid-item${isDangerEl(el) ? ' danger-grid-item' : ''}" role="button" onclick="showPTDetail('${id}')">
+        <div class="disc-grid-bubble" style="background:${bubbleBg(el)};color:${el.tc};box-shadow:0 2px 8px ${el.shadow}"><span style="font-size:${size}px;font-weight:900">${el.symbol}</span></div>
+        <div class="disc-grid-name">${el.name}</div></div>`;
     });
-    gridHtml += '</div>';
-    disc.innerHTML += gridHtml;
+    html += '</div>';
   });
 
-  // Show no-results message when searching yields nothing
-  if (query && totalVisible === 0) {
-    disc.innerHTML = `<div class="encyclo-no-results">No discovered items matching "${query.replace(/</g,'&lt;')}"</div>`;
+  if (query && !matches) {
+    html = `<div class="encyclo-no-results">Nothing you've discovered matches "${escapeHtml(query)}"</div>`;
   }
-
-  // Scroll to top of results on filter change
-  const scrollArea = document.getElementById('encycloScrollArea');
-  if (scrollArea) scrollArea.scrollTop = 0;
+  $('ptDiscoveries').innerHTML = html;
+  $('encycloScrollArea').scrollTop = 0;
 }
 
-function setEncycloFilter(filter) {
-  encycloFilter = filter;
-  document.querySelectorAll('.encyclo-filter-tab').forEach(tab => {
-    tab.classList.toggle('active', tab.dataset.filter === filter);
-  });
-  renderEncycloGrid();
-}
+function setEncycloFilter(filter) { openEncyclo(filter); }
 
 function clearEncycloSearch() {
-  const input = document.getElementById('encycloSearch');
-  if (input) { input.value = ''; input.focus(); }
-  const clearBtn = document.getElementById('encycloSearchClear');
-  if (clearBtn) clearBtn.classList.remove('visible');
+  const input = $('encycloSearch');
+  input.value = '';
+  input.focus();
+  $('encycloSearchClear').classList.remove('visible');
   encycloSearchText = '';
   renderEncycloGrid();
 }
 
-function showPTDetail(sym) {
-  const el = E[sym];
-  if (!el) return;
-  const pe = PERIODIC_ELEMENTS ? PERIODIC_ELEMENTS[sym] : null;
-  const isDanger = el.danger || el.tier === 'danger';
-
-  const overlay = document.getElementById('discoveryOverlay');
-  const card = document.getElementById('discoveryCard');
-  const ptEmoji = document.getElementById('discEmoji');
-  ptEmoji.innerHTML = iconEl(el);
-  ptEmoji.style.color = el.color;
-  document.getElementById('discName').textContent = el.name;
-  document.getElementById('discFormula').textContent = el.symbol;
-  document.getElementById('discFormula').className = 'disc-formula ' + (isDanger ? 'danger' : 'normal');
-  document.getElementById('discReaction').textContent = pe ? `#${pe.num} · ${pe.mass} u · ${pe.cat}` : (el.sub || el.tier);
-  // Show recipe(s) for non-atoms
-  const factEl = document.getElementById('discFact');
-  if (el.tier !== 'atom') {
-    const recipes = REACTIONS_RAW.filter(([,r]) => r === sym).map(([pair]) => {
-      return pair.map(id => E[id]?.symbol || id).join(' + ') + ' → ' + el.symbol;
-    });
-    const recipeHtml = recipes.length ? `<div style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.1);font-size:11px;font-weight:800;color:var(--gold)">${icon('flask')} How to make it:</div><div style="font-size:12px;margin-top:4px;line-height:1.8">${recipes.join('<br>')}</div>` : '';
-    factEl.innerHTML = el.fact + recipeHtml;
-  } else {
-    factEl.textContent = el.fact;
-  }
-
-  const mode = isDanger ? 'danger' : 'normal';
-  overlay.className = 'discovery-overlay' + (isDanger ? ' danger-overlay' : '');
-  card.className = 'discovery-card' + (isDanger ? ' danger-card' : '');
-  document.getElementById('discCategory').className = 'disc-category ' + mode;
-  document.getElementById('discCategory').innerHTML = icon(isDanger ? 'skull' : 'atom') + ' ' + el.name;
-  document.getElementById('discFactBox').className = 'disc-fact-box ' + mode;
-  document.getElementById('discFactLabel').className = 'disc-fact-label ' + mode;
-  document.getElementById('discFactLabel').innerHTML = isDanger ? icon('radiation') + ' Hazard Report' : icon('brain') + ' Science Fact';
-  const btn = document.getElementById('discBtn');
-  btn.className = 'disc-btn ' + mode;
-  const inLab = document.querySelector('#mode-lab.active');
-  btn.textContent = inLab ? 'Back to Lab' : 'Back to Table';
-  overlay.classList.add('show');
-}
-
 // ═══════════════════════════════════════════════════════
-// PERIODIC MODE
+// PERIODIC MODE — flash cards and two quizzes over the elements you've found
 // ═══════════════════════════════════════════════════════
 let pCurrentTab = 'learn';
 let pLearnIdx = 0;
@@ -3042,19 +3058,30 @@ let pMatchCorrect = 0;
 let pHuntScore = 0;
 let pHuntCorrect = 0;
 let pHuntAnswer = null;
-let periodicScore = parseInt(localStorage.getItem('eureka_periodic_score') || '0', 10);
+let periodicScore = parseInt(store.get('eureka_periodic_score') || '0', 10) || 0;
 
-// Elements with periodic-table data (atoms only, with num/mass/cat/clues)
 function pGetDiscoveredAtoms() {
-  return Object.values(E).filter(e => e.tier === 'atom' && discovered.has(e.id) && PERIODIC_ELEMENTS[e.id]);
+  return Object.values(E)
+    .filter(e => e.tier === 'atom' && discovered.has(e.id) && PERIODIC_ELEMENTS[e.id])
+    .sort((a, b) => PERIODIC_ELEMENTS[a.id].num - PERIODIC_ELEMENTS[b.id].num);
+}
+
+function shuffled(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
 }
 
 function pSwitchTab(tab) {
   pCurrentTab = tab;
-  document.querySelectorAll('.p-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.p-tab').forEach(t => { t.classList.remove('active'); t.setAttribute('aria-selected', 'false'); });
   document.querySelectorAll('.p-screen').forEach(s => s.classList.remove('active'));
-  document.getElementById('p-tab-'+tab).classList.add('active');
-  document.getElementById('p-screen-'+tab).classList.add('active');
+  $('p-tab-' + tab).classList.add('active');
+  $('p-tab-' + tab).setAttribute('aria-selected', 'true');
+  $('p-screen-' + tab).classList.add('active');
   pRenderCurrentTab();
 }
 
@@ -3062,7 +3089,15 @@ function pRenderCurrentTab() {
   if (pCurrentTab === 'learn') pRenderLearn();
   if (pCurrentTab === 'match') pRenderMatch();
   if (pCurrentTab === 'hunt') pRenderHunt();
-  if (pCurrentTab === 'table') pRenderTable();
+}
+
+function pLearnFront(el, pe) {
+  return `
+    <div style="font-size:10px;font-weight:900;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:10px">${CATEGORIES[pe.cat] || pe.cat}</div>
+    <div class="p-learn-symbol" style="color:${el.color}">${el.symbol}</div>
+    <div class="p-learn-name">${el.name}</div>
+    <div class="p-learn-num">Atomic Number ${pe.num} · ${pe.mass} u</div>
+    <div style="font-size:11px;color:var(--muted);font-weight:700;margin-top:14px">Tap the card to flip it</div>`;
 }
 
 function pRenderLearn() {
@@ -3070,90 +3105,82 @@ function pRenderLearn() {
   if (!atoms.length) return;
   if (pLearnIdx >= atoms.length) pLearnIdx = 0;
   const el = atoms[pLearnIdx];
-  const pe = PERIODIC_ELEMENTS[el.id];
   pCardFlipped = false;
 
-  const screen = document.getElementById('p-screen-learn');
-  screen.innerHTML = `
-    <div class="p-learn-card" onclick="pFlipCard()">
-      <div id="pCardContent">
-        <div style="font-size:10px;font-weight:900;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:10px">${pe.cat}</div>
-        <div class="p-learn-symbol" style="color:${el.color}">${el.symbol}</div>
-        <div class="p-learn-name">${el.name}</div>
-        <div class="p-learn-num">Atomic Number ${pe.num} · ${pe.mass} u</div>
-      </div>
+  $('p-screen-learn').innerHTML = `
+    <div class="p-learn-card" role="button" tabindex="0" onclick="pFlipCard()" onkeydown="if(event.key==='Enter')pFlipCard()">
+      <div id="pCardContent">${pLearnFront(el, PERIODIC_ELEMENTS[el.id])}</div>
     </div>
     <div class="p-card-nav">
-      <div class="p-card-btn" onclick="pPrevCard()">← Prev</div>
-      <div class="p-card-btn" onclick="pFlipCard()">${icon('refresh')} Flip</div>
-      <div class="p-card-btn" onclick="pNextCard()">Next →</div>
+      <button class="p-card-btn" onclick="pStepCard(-1)" aria-label="Previous element">← Prev</button>
+      <button class="p-card-btn" onclick="pFlipCard()">${icon('refresh')} Flip</button>
+      <button class="p-card-btn" onclick="pStepCard(1)" aria-label="Next element">Next →</button>
     </div>
-    <div style="text-align:center;margin-top:10px;font-size:11px;color:var(--muted);font-weight:700">${pLearnIdx+1} / ${atoms.length}</div>
+    <div style="text-align:center;margin-top:10px;font-size:12px;color:var(--muted);font-weight:700">${pLearnIdx + 1} / ${atoms.length}</div>
   `;
 }
 
 function pFlipCard() {
-  const atoms = pGetDiscoveredAtoms();
-  const el = atoms[pLearnIdx];
+  const el = pGetDiscoveredAtoms()[pLearnIdx];
+  const content = $('pCardContent');
+  if (!el || !content) return;
   const pe = PERIODIC_ELEMENTS[el.id];
-  const content = document.getElementById('pCardContent');
-  if (!content) return;
   pCardFlipped = !pCardFlipped;
-  if (pCardFlipped) {
-    content.innerHTML = `
-      <div style="font-size:10px;font-weight:900;color:var(--teal);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">${icon('brain')} Science Fact</div>
-      <div class="p-learn-fact">${el.fact}</div>
-      <div style="font-size:10px;font-weight:900;color:var(--spark);text-transform:uppercase;letter-spacing:1px;margin:12px 0 6px">${icon('wrench')} Real World Uses</div>
-      <div class="p-learn-fact">${pe.use || 'Research ongoing...'}</div>
-    `;
-  } else {
-    content.innerHTML = `
-      <div style="font-size:10px;font-weight:900;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:10px">${pe.cat}</div>
-      <div class="p-learn-symbol" style="color:${el.color}">${el.symbol}</div>
-      <div class="p-learn-name">${el.name}</div>
-      <div class="p-learn-num">Atomic Number ${pe.num} · ${pe.mass} u</div>
-    `;
-  }
+  content.innerHTML = !pCardFlipped ? pLearnFront(el, pe) : `
+    <div style="font-size:10px;font-weight:900;color:var(--teal);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">${icon('brain')} Science Fact</div>
+    <div class="p-learn-fact">${escapeHtml(el.fact)}</div>
+    <div style="font-size:10px;font-weight:900;color:var(--spark);text-transform:uppercase;letter-spacing:1px;margin:12px 0 6px">${icon('wrench')} Real World Uses</div>
+    <div class="p-learn-fact">${escapeHtml(pe.use || 'Research ongoing...')}</div>`;
 }
 
-function pPrevCard() { const a = pGetDiscoveredAtoms(); pLearnIdx = (pLearnIdx - 1 + a.length) % a.length; pRenderLearn(); }
-function pNextCard() { const a = pGetDiscoveredAtoms(); pLearnIdx = (pLearnIdx + 1) % a.length; pRenderLearn(); }
+function pStepCard(dir) {
+  const n = pGetDiscoveredAtoms().length;
+  pLearnIdx = (pLearnIdx + dir + n) % n;
+  pRenderLearn();
+}
+
+// Quiz points unlock elements early; say how far away the next one is.
+function pNextUnlockLine() {
+  const next = PERIODIC_UNLOCK_THRESHOLDS.find(([t, sym]) => periodicScore < t && E[sym] && !discovered.has(sym));
+  return `<div style="text-align:center;font-size:12px;font-weight:800;color:var(--muted);margin-bottom:14px">Quiz score ${periodicScore}${next ? ` · a new element unlocks at ${next[0]}` : ''}</div>`;
+}
+
+function pAward(pts) {
+  periodicScore += pts;
+  store.set('eureka_periodic_score', String(periodicScore));
+  SFX.discover();
+  pCheckUnlock();
+}
 
 function pRenderMatch() {
   const atoms = pGetDiscoveredAtoms();
+  const screen = $('p-screen-match');
   if (atoms.length < 4) {
-    document.getElementById('p-screen-match').innerHTML = '<div style="text-align:center;padding:40px;color:var(--muted);font-weight:800">Discover at least 4 atoms in the Lab to play Match!</div>';
+    screen.innerHTML = '<div class="p-empty">Discover at least 4 elements in the Lab to play Match!</div>';
     return;
   }
-  const el = atoms[Math.floor(Math.random() * atoms.length)];
-  const pe = PERIODIC_ELEMENTS[el.id];
+  const el = pick(atoms);
   const askSymbol = Math.random() > 0.5;
-  const question = askSymbol ? el.symbol : el.name;
-  const prompt = askSymbol ? 'What element has this symbol?' : 'What is this element\'s symbol?';
+  const options = shuffled([el, ...shuffled(atoms.filter(a => a.id !== el.id)).slice(0, 3)]);
 
-  // Build 4 options (1 correct + 3 random)
-  const others = atoms.filter(a => a.id !== el.id).sort(() => Math.random()-0.5).slice(0,3);
-  const options = [el, ...others].sort(() => Math.random()-0.5);
-
-  const screen = document.getElementById('p-screen-match');
   screen.innerHTML = `
     <div class="p-match-stats">
       <div class="p-match-stat"><div class="p-match-val" style="color:var(--gold)">${pMatchScore}</div><div class="p-match-lbl">Score</div></div>
       <div class="p-match-stat"><div class="p-match-val" style="color:var(--spark)">${pMatchStreak}${icon('fire')}</div><div class="p-match-lbl">Streak</div></div>
       <div class="p-match-stat"><div class="p-match-val" style="color:var(--teal)">${pMatchCorrect}</div><div class="p-match-lbl">Correct</div></div>
     </div>
-    <div class="p-match-prompt">${prompt}</div>
-    <div class="p-match-question">${question}</div>
-    <div class="p-match-options" id="pMatchOptions">
-      ${options.map(o => `<div class="p-match-opt" data-id="${o.id}" onclick="pMatchAnswer('${o.id}','${el.id}')">${askSymbol ? o.name : o.symbol}</div>`).join('')}
+    ${pNextUnlockLine()}
+    <div class="p-match-prompt">${askSymbol ? 'Which element has this symbol?' : "What is this element's symbol?"}</div>
+    <div class="p-match-question">${askSymbol ? el.symbol : el.name}</div>
+    <div class="p-match-options">
+      ${options.map(o => `<button class="p-match-opt" data-id="${o.id}" onclick="pMatchAnswer('${o.id}','${el.id}')">${askSymbol ? o.name : o.symbol}</button>`).join('')}
     </div>
   `;
 }
 
 function pMatchAnswer(picked, correct) {
-  const opts = document.querySelectorAll('.p-match-opt');
-  opts.forEach(o => {
-    o.style.pointerEvents = 'none';
+  document.querySelectorAll('.p-match-opt').forEach(o => {
+    o.disabled = true;
     if (o.dataset.id === correct) o.classList.add('correct');
     if (o.dataset.id === picked && picked !== correct) o.classList.add('wrong');
   });
@@ -3162,117 +3189,74 @@ function pMatchAnswer(picked, correct) {
     pMatchCorrect++;
     const pts = 10 + pMatchStreak * 5;
     pMatchScore += pts;
-    periodicScore += pts;
-    localStorage.setItem('eureka_periodic_score', periodicScore);
-    SFX.discover();
-    pCheckUnlock();
+    pAward(pts);
   } else {
     pMatchStreak = 0;
     SFX.noReaction();
   }
-  setTimeout(pRenderMatch, 800);
+  setTimeout(() => { if (pCurrentTab === 'match') pRenderMatch(); }, picked === correct ? 700 : 1300);
 }
 
 function pRenderHunt() {
   const atoms = pGetDiscoveredAtoms();
+  const screen = $('p-screen-hunt');
   if (atoms.length < 4) {
-    document.getElementById('p-screen-hunt').innerHTML = '<div style="text-align:center;padding:40px;color:var(--muted);font-weight:800">Discover at least 4 atoms in the Lab to play Hunt!</div>';
+    screen.innerHTML = '<div class="p-empty">Discover at least 4 elements in the Lab to play Hunt!</div>';
     return;
   }
-  const target = atoms[Math.floor(Math.random() * atoms.length)];
+  const target = pick(atoms);
   const pe = PERIODIC_ELEMENTS[target.id];
-  const clues = pe.clues || [target.fact.split('.')[0]];
-  const clue = clues[Math.floor(Math.random() * clues.length)];
+  const clue = pick(pe.clues && pe.clues.length ? pe.clues : [target.fact.split('.')[0]]);
   pHuntAnswer = target.id;
+  const grid = shuffled([target, ...shuffled(atoms.filter(a => a.id !== target.id)).slice(0, 11)]);
 
-  const others = atoms.filter(a => a.id !== target.id).sort(() => Math.random()-0.5).slice(0,11);
-  const grid = [target, ...others].sort(() => Math.random()-0.5);
-
-  const screen = document.getElementById('p-screen-hunt');
   screen.innerHTML = `
     <div class="p-match-stats">
       <div class="p-match-stat"><div class="p-match-val" style="color:var(--gold)">${pHuntScore}</div><div class="p-match-lbl">Score</div></div>
       <div class="p-match-stat"><div class="p-match-val" style="color:var(--teal)">${pHuntCorrect}</div><div class="p-match-lbl">Found</div></div>
     </div>
+    ${pNextUnlockLine()}
     <div class="p-hunt-clue">
       <div style="font-size:10px;font-weight:900;color:var(--teal);text-transform:uppercase;margin-bottom:6px">${icon('search')} Find This Element</div>
-      <div class="p-hunt-clue-text">${clue}</div>
-      <div class="p-hunt-hint">Category: ${pe.cat}</div>
+      <div class="p-hunt-clue-text">${escapeHtml(clue)}</div>
+      <div class="p-hunt-hint">Family: ${CATEGORIES[pe.cat] || pe.cat}</div>
     </div>
     <div class="p-hunt-grid">
       ${grid.map(el => `
-        <div class="p-hunt-cell" style="background:radial-gradient(circle at 35% 35%, ${lighten(el.color)}, ${el.color});color:${el.tc}" onclick="pHuntPick('${el.id}',this)">
+        <button class="p-hunt-cell" style="background:${bubbleBg(el)};color:${el.tc}" onclick="pHuntPick('${el.id}',this)">
           <span class="p-hunt-sym">${el.symbol}</span>
           <span class="p-hunt-name">${el.name}</span>
-        </div>
-      `).join('')}
+        </button>`).join('')}
     </div>
   `;
 }
 
 function pHuntPick(id, cell) {
-  if (id === pHuntAnswer) {
-    cell.style.boxShadow = '0 0 20px var(--teal)';
-    pHuntScore += 15;
-    pHuntCorrect++;
-    periodicScore += 15;
-    localStorage.setItem('eureka_periodic_score', periodicScore);
-    SFX.discover();
-    pCheckUnlock();
-    setTimeout(pRenderHunt, 600);
-  } else {
+  if (id !== pHuntAnswer) {
     cell.style.opacity = '0.3';
-    cell.style.pointerEvents = 'none';
+    cell.disabled = true;
     SFX.noReaction();
-  }
-}
-
-function pRenderTable() {
-  const screen = document.getElementById('p-screen-table');
-  if (!PT_LAYOUT || !PT_LAYOUT.length) {
-    screen.innerHTML = '<div style="text-align:center;padding:40px;color:var(--muted);font-weight:800">Periodic table data loading...</div>';
     return;
   }
-  let html = '<div style="font-size:11px;font-weight:900;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:10px;text-align:center">Your Periodic Table</div>';
-  html += '<div class="p-cat-legend">';
-  Object.entries(CAT_COLORS).forEach(([key,color]) => {
-    html += `<div class="p-cat-dot"><div class="p-cat-swatch" style="background:${color}"></div>${CATEGORIES[key]||key}</div>`;
-  });
-  html += '</div>';
-  html += '<div class="pt-grid">';
-  // Build 7-row × 18-col grid
-  const map = {};
-  PT_LAYOUT.forEach(([sym,col,row]) => { map[`${col},${row}`] = sym; });
-  for (let r = 1; r <= 7; r++) {
-    for (let c = 1; c <= 18; c++) {
-      const sym = map[`${c},${r}`];
-      if (!sym) { html += '<div></div>'; continue; }
-      const el = E[sym];
-      const pe = PERIODIC_ELEMENTS[sym];
-      const unlocked = el && discovered.has(sym);
-      if (unlocked && pe) {
-        const catColor = CAT_COLORS[pe.cat] || '#666';
-        html += `<div class="pt-cell unlocked" style="background:${catColor};color:white;--cat-color:${catColor}40">
-          <span class="pt-num">${pe.num}</span><span class="pt-sym">${sym}</span></div>`;
-      } else {
-        html += '<div class="pt-cell locked"></div>';
-      }
-    }
-  }
-  html += '</div>';
-  screen.innerHTML = html;
+  document.querySelectorAll('.p-hunt-cell').forEach(c => { c.disabled = true; });
+  cell.style.boxShadow = '0 0 20px var(--teal)';
+  pHuntScore += 15;
+  pHuntCorrect++;
+  pAward(15);
+  setTimeout(() => { if (pCurrentTab === 'hunt') pRenderHunt(); }, 700);
 }
 
 function pCheckUnlock() {
-  if (!PERIODIC_UNLOCK_THRESHOLDS) return;
-  PERIODIC_UNLOCK_THRESHOLDS.forEach(([threshold, sym]) => {
-    if (periodicScore >= threshold && !discovered.has(sym) && E[sym]) {
-      discovered.add(sym);
-      saveState();
-      renderTray();
-      updateCounts();
-    }
-  });
+  const fresh = PERIODIC_UNLOCK_THRESHOLDS
+    .filter(([threshold, sym]) => periodicScore >= threshold && E[sym] && !discovered.has(sym))
+    .map(([, sym]) => sym);
+  if (!fresh.length) return;
+  fresh.forEach(sym => discovered.add(sym));
+  applyUnlockRules();
+  saveState();
+  renderTray();
+  updateCounts();
+  fresh.forEach((sym, i) => setTimeout(() => showUnlockToast(sym), 500 + i * 1400));
 }
 
 // ═══════════════════════════════════════════════════════
@@ -3280,17 +3264,25 @@ function pCheckUnlock() {
 // ═══════════════════════════════════════════════════════
 hydrateIcons();
 loadState();
-// Retroactively apply any unlocks from previous sessions
-Object.entries(ATOM_UNLOCKS).forEach(([trigger, atoms]) => {
-  if (discovered.has(trigger)) {
-    atoms.forEach(a => discovered.add(a));
-  }
-});
 saveState();
+$('appVersion').textContent = APP_VERSION;
+$('setSync').hidden = !ONLINE;
+$('setReport').hidden = !ONLINE;
+syncSoundUI();
 renderTray();
 updateCounts();
 startGizmoIdle();
-initReportBtn();
+
+// First launch: a nudge from Dr. Rocket instead of a tutorial.
+if (discovered.size <= STARTER_ATOMS.length) {
+  setTimeout(() => gizmoSpeak('Welcome to the lab! Tap Hydrogen (H) twice and see what happens.', 'excited', false, 9000), 900);
+}
+
+// Rotation, split-screen or the keyboard closing: keep everything on the bench.
+window.addEventListener('resize', () => {
+  canvasEls.forEach(o => { if (!dragging || dragging.obj !== o) placeEl(o, o.x, o.y); });
+  updateTrayScrollable();
+});
 </script>
 </body>
 </html>

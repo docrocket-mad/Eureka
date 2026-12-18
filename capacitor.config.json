@@ -14,8 +14,19 @@
       "showSpinner": false
     },
     "StatusBar": {
-      "style": "DARK",
-      "backgroundColor": "#08080F"
+      "style": "DARK"
+    },
+    "SystemBars": {
+      "insetsHandling": "css",
+      "style": "DARK"
     }
+  },
+  "backgroundColor": "#08080F",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#08080F"
+  },
+  "android": {
+    "backgroundColor": "#08080F"
   }
 }
