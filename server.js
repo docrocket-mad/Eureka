@@ -4,7 +4,10 @@ const crypto = require('crypto');
 const path = require('path');
 
 const app = express();
-app.use(express.json({ limit: '64kb' }));
+// The shared bug reporter route parses its own JSON with room for a screenshot
+// (3mb, lib/bug-reporter); everything else keeps the 64kb limit. [ticket-1848]
+const json64k = express.json({ limit: '64kb' });
+app.use((req, res, next) => (req.path === '/api/voice-bug-report' ? next() : json64k(req, res, next)));
 
 // The Android and iOS apps load the game from the device, so their API calls
 // arrive cross-origin from these fixed WebView origins. Nothing here uses
